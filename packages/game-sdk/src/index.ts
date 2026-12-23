@@ -200,7 +200,7 @@ export class PluginHost {
     private readonly getGameInstanceId: () => GameInstanceId,
     private readonly mountElement: HTMLElement,
     private readonly bridge: AuthoritativeActionBridge,
-    private readonly identity: { participantId?: string; role?: import('@play-platform/contracts').ParticipantRole; media?: import('@play-platform/contracts').GameMedia } = {},
+    private readonly identity: { participantId?: string; role?: import('@play-platform/contracts').ParticipantRole; media?: import('@play-platform/contracts').GameMedia; conversation?: GameContext['conversation'] } = {},
   ) {}
 
   onSnapshot(fn: (s: GameSnapshot) => void): () => void {
@@ -221,6 +221,7 @@ export class PluginHost {
   private ctx(): GameContext {
     const host = this;
     return {
+      conversation: host.identity.conversation,
       media: host.identity.media,
       participantId: host.identity.participantId,
       role: host.identity.role,

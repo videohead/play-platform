@@ -7,7 +7,7 @@
   "description": "Fold a black dot onto a red seal, then pass the paper.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-8e4a02c5003eb20e18b625993e080fb570f3ba762fcfe4f532160eb871674199"
+    "integrity": "sha256-a04ddbd4abefc5541880b5fed98f59349f37d28a82afe28aa61297cb4bcb4f2b"
   },
   "server": {
     "moduleId": "org.little-games.soft-corner-runtime",

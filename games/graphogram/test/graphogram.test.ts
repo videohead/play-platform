@@ -33,7 +33,25 @@ test('trial actions use real authority, dedupe, revision fencing and snapshot re
   const restored = await graphogramRuntime.restore(snapshot?.state);
   assert.deepEqual(restored.players, { alice: { dx: 1, dy: 0 }, bob: { dx: 1, dy: 0 } });
   assert.deepEqual(restored.links, [{ from: 'alice', to: 'bob' }]);
+  assert.deepEqual(restored.voiceRoutes, { alice: ['bob'], bob: ['alice'] });
   assert.deepEqual(await graphogramRuntime.snapshot(restored), snapshot?.state);
+});
+
+test('voice routes are owned by the publisher and can be revoked independently', async () => {
+  let state = await graphogramRuntime.create({ sessionId: context.sessionId, gameInstanceId: context.gameInstanceId, seed: 'privacy' });
+  for (const actorId of ['alice', 'bob', 'eve']) state = await graphogramRuntime.applyAction({ actionId: actorId, type: 'move', payload: { dx: 0, dy: 0 } }, { ...context, actorId }, state);
+  const route = { actionId: 'route', type: 'set-voice-targets', payload: { targets: ['bob'], fromId: 'eve' } };
+  await graphogramRuntime.validateAction(route, context, state);
+  state = await graphogramRuntime.applyAction(route, context, state);
+  assert.deepEqual(state.voiceRoutes, { alice: ['bob'] });
+  const spy = { ...route, payload: { targets: ['alice'], fromId: 'alice' } };
+  state = await graphogramRuntime.applyAction(spy, { ...context, actorId: 'eve' }, state);
+  assert.deepEqual(state.voiceRoutes?.alice, ['bob']);
+  assert.deepEqual(state.voiceRoutes?.eve, ['alice']);
+  state = await graphogramRuntime.applyAction({ ...route, payload: { targets: [] } }, context, state);
+  assert.deepEqual(state.voiceRoutes?.alice, []);
+  for (const targets of [['missing'], ['alice'], ['bob', 'bob']]) await assert.rejects(graphogramRuntime.validateAction({ ...route, payload: { targets } }, context, state));
+  await assert.rejects(graphogramRuntime.restore({ ...state, voiceRoutes: { alice: ['missing'] } }));
 });
 
 test('invalid payloads and snapshots fail cleanly; applying actions is pure', async () => {

@@ -7,7 +7,7 @@
   "description": "Exchange thread ends together until the loom has no crossings.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-69f3f0565406b177ee86a8c05be196a5ea480f0fd2df65e8f33627a277543747"
+    "integrity": "sha256-a9cd9b507fd06581e5bf9968a3504bdab7066ee2252f32a789deb6366498495a"
   },
   "server": {
     "moduleId": "org.little-games.unpick-runtime",

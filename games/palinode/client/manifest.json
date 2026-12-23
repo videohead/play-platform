@@ -7,7 +7,7 @@
   "description": "One composer sends three notes and the others play them backward.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-6425a68d839928c2a4994f0a383f0e56f146b75338d0ae5cdd1967823243a874"
+    "integrity": "sha256-64f94dc14f982b89fbdd62d543e28608269e67d102f58c5613b6738ff0cc40e4"
   },
   "server": {
     "moduleId": "org.little-games.palinode-runtime",

@@ -14,6 +14,10 @@ import { coldReadRuntime, COLD_READ_MODULE_ID } from '@play-platform/games-cold-
 import { gravityPongRuntime, GRAVITY_PONG_MODULE_ID } from '@play-platform/games-gravity-pong';
 import { quantumMazeRuntime, QUANTUM_MAZE_MODULE_ID } from '@play-platform/games-quantum-maze';
 import { tinyPlanetRuntime, TINY_PLANET_MODULE_ID } from '@play-platform/games-tiny-planet';
+import { pixelRacersRuntime, PIXEL_RACERS_MODULE_ID } from '@play-platform/games-pixel-racers';
+import { humanCircuitRuntime, HUMAN_CIRCUIT_MODULE_ID } from '@play-platform/games-human-circuit';
+import { chaosControllerRuntime, CHAOS_CONTROLLER_MODULE_ID } from '@play-platform/games-chaos-controller';
+import { signalLostRuntime, SIGNAL_LOST_MODULE_ID } from '@play-platform/games-signal-lost';
 import { runtime as sherlockRuntime } from '@play-platform/games-sherlock-hmmms';
 import { runtime as chatbotsRuntime } from '@play-platform/games-chatbots';
 import { runtime as shoulderRuntime } from '@play-platform/games-over-your-shoulder';
@@ -29,7 +33,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 function clientManifest(name: string): PluginManifest['client'] {
-  const bundle = readFileSync(new URL(`../../../../games/${name}/dist/client.js`, import.meta.url));
+  const bundle = readFileSync(new URL(`../../../../apps/browser-shell/public/games/${name}/client.js`, import.meta.url));
   return { entrypoint: `./games/${name}/client.js`, integrity: `sha256-${createHash('sha256').update(bundle).digest('hex')}` };
 }
 
@@ -250,6 +254,42 @@ export class GameCatalog {
         capabilities: { rendering: ['webgl'], transports: ['authoritative-ws'], agentRoles: ['player', 'observer'] },
         tests: gameTests('tiny-planet'),
       }, clientEntrypoint: '/games/tiny-planet/client.js', runtime: tinyPlanetRuntime },
+      { manifest: {
+        manifestVersion: MANIFEST_VERSION, id: 'org.play.pixel-racers', version: '0.1.0', sdkRange: SDK_RANGE_V01,
+        title: 'Pixel Racers',
+        description: 'Three laps of a seeded pixel circuit. The server drives every car, orders the checkpoints and ranks the flag; only you can see how much boost you have left.',
+        client: clientManifest('pixel-racers'), server: { moduleId: PIXEL_RACERS_MODULE_ID, version: '0.1.0' },
+        players: { min: 1, max: 6 },
+        capabilities: { rendering: ['canvas2d'], transports: ['authoritative-ws'], agentRoles: ['player', 'observer'] },
+        tests: gameTests('pixel-racers'),
+      }, clientEntrypoint: '/games/pixel-racers/client.js', runtime: pixelRacersRuntime },
+      { manifest: {
+        manifestVersion: MANIFEST_VERSION, id: 'org.play.human-circuit', version: '0.1.0', sdkRange: SDK_RANGE_V01,
+        title: 'Human Circuit',
+        description: 'One machine split between its operators. Your gauges only show the bus the stage after yours needs, so the signal moves at the speed you talk. Three faults trip the breaker.',
+        client: clientManifest('human-circuit'), server: { moduleId: HUMAN_CIRCUIT_MODULE_ID, version: '0.1.0' },
+        players: { min: 1, max: 6 },
+        capabilities: { rendering: ['canvas2d'], transports: ['authoritative-ws'], agentRoles: ['player', 'observer'] },
+        tests: gameTests('human-circuit'),
+      }, clientEntrypoint: '/games/human-circuit/client.js', runtime: humanCircuitRuntime },
+      { manifest: {
+        manifestVersion: MANIFEST_VERSION, id: 'org.play.chaos-controller', version: '0.1.0', sdkRange: SDK_RANGE_V01,
+        title: 'Chaos Controller',
+        description: 'One player runs a printed obstacle course while everyone else plays rule cards that bend gravity, blow a crosswind or strip the grip off every platform. Hands stay private.',
+        client: clientManifest('chaos-controller'), server: { moduleId: CHAOS_CONTROLLER_MODULE_ID, version: '0.1.0' },
+        players: { min: 1, max: 8 },
+        capabilities: { rendering: ['canvas2d'], transports: ['authoritative-ws'], agentRoles: ['player', 'observer'] },
+        tests: gameTests('chaos-controller'),
+      }, clientEntrypoint: '/games/chaos-controller/client.js', runtime: chaosControllerRuntime },
+      { manifest: {
+        manifestVersion: MANIFEST_VERSION, id: 'org.play.signal-lost', version: '0.1.0', sdkRange: SDK_RANGE_V01,
+        title: 'Signal Lost',
+        description: "A comms puzzle on a broken channel. The encoder sees a secret glyph code and can only send a few icons before the line drops them. The decoder never sees the code, only what survives, and must rebuild it before the carrier tone fades.",
+        client: clientManifest('signal-lost'), server: { moduleId: SIGNAL_LOST_MODULE_ID, version: '0.1.0' },
+        players: { min: 2, max: 8 },
+        capabilities: { rendering: ['canvas2d'], transports: ['authoritative-ws'], agentRoles: ['player', 'observer'] },
+        tests: gameTests('signal-lost'),
+      }, clientEntrypoint: '/games/signal-lost/client.js', runtime: signalLostRuntime },
     ]);
   }
 

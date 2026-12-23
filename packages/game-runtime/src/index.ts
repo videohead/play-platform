@@ -9,7 +9,10 @@ import {
   type ActionContext,
   type ActionId,
   type ActionReceipt,
+  type DirectiveSpec,
   type GameAction,
+  type GameDescription,
+  type GameDirective,
   type GameInstanceId,
   type GameRuntime,
   type GameSnapshot,
@@ -18,6 +21,24 @@ import {
   RuntimeActionError,
   RUNTIME_ERROR_CODES as E,
 } from '@play-platform/contracts';
+
+export interface DirectiveOutcome {
+  applied: boolean;
+  revision?: number;
+  summary?: string;
+  snapshot?: GameSnapshot;
+  error?: { code: string; message: string; retryable: boolean };
+}
+
+/** Outcome of a forward-model probe; never reflects a committed change. */
+export interface SimulationResult {
+  legal: boolean;
+  fromRevision?: number;
+  wouldBeRevision?: number;
+  /** The snapshot this actor would see, had the action been submitted. */
+  projectedState?: unknown;
+  error?: { code: string; message: string; retryable: boolean };
+}
 
 export interface InstanceRecord<S> {
   sessionId: SessionId;
@@ -107,6 +128,107 @@ export class AuthoritativeRuntime<S = unknown> {
       () => undefined,
       () => undefined,
     );
+    return run;
+  }
+
+  /**
+   * Forward model (GVGAI): validates and applies an action against a copy of
+   * the live state and reports what it would do, leaving the real instance
+   * and its revision untouched.
+   *
+   * This is what lets an agent check a move instead of guessing with humans
+   * watching. It runs on the serialized queue so the copy is taken between
+   * applied actions rather than mid-apply, and the clone is discarded either
+   * way: a simulation can never leak into authoritative state.
+   */
+  simulate(gameInstanceId: GameInstanceId, actor: ActionContext, action: GameAction): Promise<SimulationResult> {
+    const run = this.applyQueue.then(async (): Promise<SimulationResult> => {
+      const rec = this.instances.get(gameInstanceId);
+      if (!rec?.running) {
+        return { legal: false, error: { code: E.gameNotRunning, message: 'Game instance is not running.', retryable: false } };
+      }
+      if (actor.sessionId !== rec.sessionId || actor.gameInstanceId !== gameInstanceId) {
+        return { legal: false, error: { code: E.crossSession, message: 'Action targets a different session or instance.', retryable: false } };
+      }
+      let draft: S;
+      try {
+        draft = structuredClone(rec.state);
+      } catch {
+        return { legal: false, error: { code: E.internal, message: 'This game\'s state cannot be simulated.', retryable: false } };
+      }
+      try {
+        await this.runtime.validateAction(action, actor, draft);
+        const next = await this.runtime.applyAction(action, actor, draft);
+        return {
+          legal: true,
+          fromRevision: rec.revision,
+          wouldBeRevision: rec.revision + 1,
+          projectedState: this.runtime.snapshotForPlayer
+            ? await this.runtime.snapshotForPlayer(next, actor)
+            : await this.runtime.snapshot(next),
+        };
+      } catch (err) {
+        const rae = err instanceof RuntimeActionError ? err : new RuntimeActionError(E.internal, String(err), false);
+        return { legal: false, fromRevision: rec.revision, error: { code: rae.code, message: rae.message, retryable: rae.retryable } };
+      }
+    });
+    this.applyQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  /** Action types legal for this actor right now, when the game reports them. */
+  async legalActions(gameInstanceId: GameInstanceId, actor: ActionContext): Promise<string[] | undefined> {
+    const rec = this.instances.get(gameInstanceId);
+    if (!rec?.running || !this.runtime.legalActions) return undefined;
+    return this.runtime.legalActions(rec.state, actor);
+  }
+
+  /** The game's description tree, or undefined when it declares none. */
+  async describe(gameInstanceId: GameInstanceId): Promise<Omit<GameDescription, 'descriptionVersion' | 'gameId' | 'completeness'> | undefined> {
+    const rec = this.instances.get(gameInstanceId);
+    if (!rec || !this.runtime.describe) return undefined;
+    return this.runtime.describe(rec.state);
+  }
+
+  /** Directive targets the live instance accepts, or [] when undirectable. */
+  async describeDirectives(gameInstanceId: GameInstanceId): Promise<DirectiveSpec[]> {
+    const rec = this.instances.get(gameInstanceId);
+    if (!rec?.running || !this.runtime.describeDirectives) return [];
+    return this.runtime.describeDirectives(rec.state);
+  }
+
+  /**
+   * Applies a directive on the same serialized queue as actions, so injected
+   * content can never interleave with a half-applied player move. A directive
+   * that changes state bumps the revision exactly like an action does, which
+   * keeps every client's `expectedRevision` honest.
+   */
+  applyDirective(gameInstanceId: GameInstanceId, directive: GameDirective): Promise<DirectiveOutcome> {
+    const run = this.applyQueue.then(async (): Promise<DirectiveOutcome> => {
+      const rec = this.instances.get(gameInstanceId);
+      if (!rec?.running) {
+        return { applied: false, error: { code: E.gameNotRunning, message: 'Game instance is not running.', retryable: false } };
+      }
+      if (!this.runtime.applyDirective) {
+        return { applied: false, error: { code: E.directiveUnsupported, message: 'This game accepts no live direction.', retryable: false } };
+      }
+      try {
+        const result = await this.runtime.applyDirective(directive, rec.state);
+        rec.state = result.state;
+        rec.revision += 1;
+        const snapshot = await this.snapshotFor(gameInstanceId);
+        return {
+          applied: true,
+          revision: rec.revision,
+          ...(result.summary !== undefined ? { summary: result.summary } : {}),
+          ...(snapshot ? { snapshot } : {}),
+        };
+      } catch (err) {
+        const rae = err instanceof RuntimeActionError ? err : new RuntimeActionError(E.directiveRejected, String(err), false);
+        return { applied: false, error: { code: rae.code, message: rae.message, retryable: rae.retryable } };
+      }
+    });
+    this.applyQueue = run.then(() => undefined, () => undefined);
     return run;
   }
 

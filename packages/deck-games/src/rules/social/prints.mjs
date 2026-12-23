@@ -116,6 +116,7 @@ const blot={
  how:'Describe a private inkblot and find the person with a different print.',solo:'Read a witness statement',
  rules:'Describe your print out loud. With two seats, vote same or different. With three or more, tap the odd seat. Correct votes earn a point. A bot leaves a written clue.',
  buttons:['Same','Different'],
+ selectedAction:s=>s.mine,
  init(e){const s={pts:scores(e)};fresh(s,e);return s},
  bot(s,e,i){return {tap:s.age===142,x:(s.odd+1.5)/e.players.length,
    action:s.age===142&&e.players.length===2?+(s.odd!==-1):-1}},
@@ -149,6 +150,7 @@ const blot={
    for(let i=0;i<n;i++){
      const x=w*i,hit=s.reveal&&s.result===i,mine=s.mine===i
      if(s.clues[i])word(c,s.clues[i],x+w/2,506,23,coal,'center','Georgia')
+    if(n===2)continue
      box(c,x+3,534,w-6,83,hit?wine:mine?coal:'#e5dfd9')
      const t=n===2?['Same','Different'][i]:label(i,e)
      word(c,t+(mine?' •':''),x+w/2,572,32,hit||mine?cream:coal)

@@ -7,7 +7,7 @@
   "description": "Pass a passenger between neighboring lifts without a fall.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-106e75ab797ac55311f876c6053d92508545377f54761d7a4110c60d9b27796a"
+    "integrity": "sha256-036938e6fb8bf9baf4a504b32ad4ed1d66e0ddb44a47d86f720bfbb8a805f997"
   },
   "server": {
     "moduleId": "org.little-games.hotel-portage-runtime",

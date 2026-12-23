@@ -5,9 +5,11 @@ import { helpFor, type GameHelp } from './game-help.js';
 interface HomeScreenProps {
   persona: Persona | null;
   games: PluginManifest[];
+  rooms: { gameId: string; players: number; maxPlayers: number }[];
   error?: string;
   /** Start a session in the chosen game. */
   onPick(gameId: string): void;
+  onPrivate(gameId: string): void;
   onChangeIdentity(): void;
 }
 
@@ -57,14 +59,14 @@ function GameHelpDisclosure({ help }: { help: GameHelp | undefined }): JSX.Eleme
  * Home screen: the game catalog as selectable cards. Shown after login (and
  * after a session ends), before the Create-a-Session flow.
  */
-export function HomeScreen({ persona, games, error, onPick, onChangeIdentity }: HomeScreenProps): JSX.Element {
+export function HomeScreen({ persona, games, rooms, error, onPick, onPrivate, onChangeIdentity }: HomeScreenProps): JSX.Element {
   return (
     <main style={styles.center}>
       <div className="home-catalog">
         <header style={styles.header}>
           <div>
             <h1 style={styles.h1}>Play Platform</h1>
-            <p style={styles.muted}>Pick a game to start a session. Voice, games and agents share one room.</p>
+            <p style={styles.muted}>Shared lobby</p>
           </div>
           {persona && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -81,12 +83,16 @@ export function HomeScreen({ persona, games, error, onPick, onChangeIdentity }: 
           {games.length === 0 && <p style={styles.muted}>Loading games…</p>}
           {games.map((g) => (
             <div key={g.id} className="home-card">
-              <button data-game-card={g.id} type="button" className="home-card-start" onClick={() => onPick(g.id)} title={`Start a session in ${titleFor(g)}`}>
+              <button data-game-card={g.id} type="button" className="home-card-start" onClick={() => onPick(g.id)} title={`Join public room for ${titleFor(g)}`}>
                 <span className="home-card-title">{titleFor(g)}</span>
                 <span className="home-card-desc">{descriptionFor(g)}</span>
                 <span className="home-card-meta">
-                  {g.players.min}-{g.players.max} players · v{g.version}
+                  {rooms.find(room => room.gameId === g.id)?.players ?? 0}/{g.players.max} in public room
                 </span>
+                <span>Join room</span>
+              </button>
+              <button data-private-game-card={g.id} type="button" onClick={() => onPrivate(g.id)} style={{ margin: '0 16px 8px', fontSize: 12 }}>
+                Create private room
               </button>
               <GameHelpDisclosure help={helpFor(g.id)} />
             </div>

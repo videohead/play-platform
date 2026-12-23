@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fffaf0">
+<title>Improv Studio · Game Deck</title>
+<link rel="icon" href="../sherlock-hums/lab/profiles.svg">
+<link rel="stylesheet" href="../sherlock-hums/lab/improv.css?v=6">
+<link rel="stylesheet" href="../graphogram/games/rate-button.css?v=1">
+<script type="module" src="../sherlock-hums/lab/studio.js?v=8"></script>
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body>
+<header>
+ <a href="./">← Game Deck</a>
+ <button type="button" data-rate="improv" title="Rate this game" aria-label="Rate this game" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button>
+ <span id="network" role="status">Solo · 1–5</span>
+ <div id="room">
+ <button id="invite">Invite</button><button id="join" aria-haspopup="dialog">Join</button>
+ <button id="copy" hidden></button><button id="leave" hidden>Leave</button>
+ </div>
+</header>
+<main>
+ <div class="mast"><h1>Improv Studio</h1>
+  <div class="pick"><button id="browse" aria-haspopup="dialog">Choose exercise</button><button id="shuffle">Shuffle</button></div>
+ </div>
+ <div class="stage">
+  <section id="cast" aria-label="Live cast">
+   <div id="people"></div>
+   <nav aria-label="Your devices">
+    <button id="cam" aria-pressed="false">Camera off</button>
+    <button id="mic" aria-pressed="false">Mic off</button>
+    <button id="color" aria-label="Camera color on this screen" aria-pressed="true">Color</button>
+   </nav>
+   <button id="listen" hidden>Hear the cast</button>
+   <p id="notice" role="status"></p>
+  </section>
+  <section id="rehearse" aria-label="Exercise"></section>
+ </div>
+</main>
+<footer><span>Your cast sees your full camera frame, hears your mic when on and sees lines you send.</span><a href="../sherlock-hums/lab/field-notes.html">Notes ↗</a></footer>
+<dialog id="door" aria-label="Join a room">
+ <form><label>Room code<input maxlength="3" pattern="[a-zA-Z]{3}" required autocapitalize="characters" autocomplete="off" placeholder="ABC"></label>
+ <button>Join</button><button type="button">Cancel</button></form>
+</dialog>
+</body>
+</html>

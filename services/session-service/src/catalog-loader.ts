@@ -38,6 +38,8 @@ import type { CatalogEntry } from './catalog.js';
 export interface LoaderOptions {
   /** Directory containing game subdirectories (compiled games tree). */
   gamesDir: string;
+  /** Canonical browser clients served by the web image. */
+  clientAssetsDir?: string;
   /** URL prefix for client bundles (served by the web image). */
   clientUrlPrefix?: string;
   directories?: string[];
@@ -127,15 +129,20 @@ export async function loadFileCatalog(opts: LoaderOptions): Promise<LoadResult> 
         if (!manifest.capabilities.transports.includes('authoritative-ws')) throw new Error('authoritative-ws transport required');
       }
 
-      // Client bundle must exist on disk; integrity is recomputed so a
-      // hand-edited bundle fails loudly rather than silently mismatching.
-      // Resolution: client.js, then dist/client.js (built native games).
-      const entrypointCandidates = [join(dir, 'client.js'), join(dir, 'dist', 'client.js')];
+      // Integrity is computed from the canonical published bytes when a
+      // client asset root is configured. Local files remain a fallback for
+      // isolated loader tests and operator-staged games.
+      const publishedClient = opts.clientAssetsDir ? join(opts.clientAssetsDir, name, 'client.js') : undefined;
+      const entrypointCandidates = [
+        ...(publishedClient ? [publishedClient] : []),
+        join(dir, 'client.js'),
+        join(dir, 'dist', 'client.js'),
+      ];
       let bundle: Buffer | undefined;
       let entrypointPath: string | undefined;
       for (const candidate of entrypointCandidates) {
         if (await hasFile(candidate)) {
-          await checkPath(candidate);
+          if (candidate !== publishedClient) await checkPath(candidate);
           entrypointPath = candidate;
           bundle = await readFile(candidate);
           break;

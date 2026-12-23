@@ -3,3 +3,7 @@ Follow `AGENTS.md`, `docs/architecture.md`, and `docs/contracts.md`. Build a bro
 
 For native WebRTC game creation, follow [the game authoring playbook](game-authoring.md)
 and use the `game-creator` custom agent when available.
+
+For a visual restyle of an existing catalog game, follow
+[the game design UI refresh playbook](game-design-ui-refresh.md). Do not
+change runtime rules or exact Playwright control names.

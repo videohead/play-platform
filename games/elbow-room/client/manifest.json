@@ -7,7 +7,7 @@
   "description": "Turn the mirrors to route a yellow ray into the open ring.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-dd7b0b2974b3357c7fdba0157452177206671ae11d3d0f4ab2867298fe69e468"
+    "integrity": "sha256-318d6e6bdd210d3d59251ed62e9dcbc3192d3218e13dd8988b3266d74abc856d"
   },
   "server": {
     "moduleId": "org.little-games.elbow-room-runtime",

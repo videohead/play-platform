@@ -7,7 +7,7 @@
   "description": "Slide your punch card until every note lines up with its socket.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-b1438eb76f1362e626ba9d15e42af537ed4369f3f483771ab0676941aa24a3ed"
+    "integrity": "sha256-fe8eb46adb606627c35b558f07f19df42c5f30364f0766d5230b69bca570280f"
   },
   "server": {
     "moduleId": "org.little-games.ratchet-choir-runtime",

@@ -7,10 +7,11 @@ interface Props {
   gameMedia: SessionGameMedia;
   url?: string;
   token: string;
+  iceServers: RTCIceServer[];
   participants: { participantId: string; persona?: Persona }[];
 }
 
-export function SessionMedia({ url, token, participants, gameMedia }: Props): JSX.Element {
+export function SessionMedia({ url, token, iceServers, participants, gameMedia }: Props): JSX.Element {
   const roomRef = useRef<Room | null>(null);
   const tracksRef = useRef<HTMLDivElement | null>(null);
   const [connected, setConnected] = useState(false);
@@ -29,6 +30,29 @@ export function SessionMedia({ url, token, participants, gameMedia }: Props): JS
   useEffect(() => {
     if (!url) { setError('Media server unavailable'); return; }
     const room = new Room();
+    room.localParticipant.setTrackSubscriptionPermissions(false, []);
+    let wasRestricted = gameMedia.voicePolicy().restricted;
+    const applyPermissions = () => {
+      const policy = gameMedia.voicePolicy();
+      if (policy.restricted && !wasRestricted) {
+        const microphone = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
+        if (microphone) void room.localParticipant.unpublishTrack(microphone, true).catch(() => {});
+        setMic(false);
+      }
+      wasRestricted = policy.restricted;
+      if (!policy.restricted) room.localParticipant.setTrackSubscriptionPermissions(true);
+      else {
+        const publications = [...room.localParticipant.trackPublications.values()];
+        room.localParticipant.setTrackSubscriptionPermissions(false, [...room.remoteParticipants.values()].map(participant => ({
+          participantIdentity: participant.identity,
+          allowedTrackSids: publications.filter(publication => publication.kind !== Track.Kind.Audio || policy.targets.includes(participant.identity)).map(publication => publication.trackSid),
+        })));
+      }
+    };
+    const offPolicy = gameMedia.onVoicePolicy(applyPermissions);
+    room.on(RoomEvent.ParticipantConnected, applyPermissions).on(RoomEvent.ParticipantDisconnected, applyPermissions)
+      .on(RoomEvent.LocalTrackPublished, applyPermissions).on(RoomEvent.LocalTrackUnpublished, applyPermissions)
+      .on(RoomEvent.Reconnected, applyPermissions);
     let disposed = false;
     roomRef.current = room;
     const update = () => { if (!disposed) setTrackVersion(version => version + 1); };
@@ -39,18 +63,21 @@ export function SessionMedia({ url, token, participants, gameMedia }: Props): JS
       .on(RoomEvent.ParticipantDisconnected, update)
       .on(RoomEvent.AudioPlaybackStatusChanged, () => { if (!disposed) setNeedsAudio(!room.canPlaybackAudio); })
       .on(RoomEvent.Disconnected, () => { if (!disposed) { setConnected(false); setMic(false); setCamera(false); } });
-    void room.connect(url, token).then(() => {
+    void room.connect(url, token, { rtcConfig: { iceServers } }).then(() => {
       if (disposed) { void room.disconnect(); return; }
-      setConnected(true); setError(''); update();
-    }).catch(() => { if (!disposed) setError('Media connection unavailable'); });
+      applyPermissions(); setConnected(true); setError(''); update();
+    }).catch((failure: unknown) => {
+      if (!disposed) setError(failure instanceof Error ? failure.message : 'Media connection unavailable');
+    });
     return () => {
       disposed = true;
+      offPolicy();
       room.removeAllListeners();
       roomRef.current = null;
       gameMedia.update([]);
       void room.disconnect(true);
     };
-  }, [url, token, gameMedia]);
+  }, [url, token, iceServers, gameMedia]);
 
   useEffect(() => {
     const room = roomRef.current;

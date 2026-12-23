@@ -7,7 +7,7 @@
   "description": "Collect a growing prize by being the only voice at the deadline.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-21b187940d897eafe6e703a48abacde40387a36dbbfa7ae9d79baaf0c639172b"
+    "integrity": "sha256-18d8a1cbc39dbf67fd9770de7ea91f3c16391fdec824d51c21ba5e94c4c53f13"
   },
   "server": {
     "moduleId": "org.little-games.silence-auction-runtime",

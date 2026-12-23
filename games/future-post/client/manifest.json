@@ -7,7 +7,7 @@
   "description": "Choose a travel time and send a note to an opening in the future.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-159b18a9cac2a2984506163fa46c95c4a8fb5011a84a1db08d4a20f83fec0faf"
+    "integrity": "sha256-4711007bd096fbed504fe464f6117863b035b2f5143cdc2086ddd8d77372fbbe"
   },
   "server": {
     "moduleId": "org.little-games.future-post-runtime",

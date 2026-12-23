@@ -7,7 +7,7 @@
   "description": "Mix a stage color by deciding whose light gets into the aperture.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-1a67757518ac0b7a828b00b0adf6971c499740be4353edc4dbb73baf0b8f1759"
+    "integrity": "sha256-d5f971c295de2db6539edb81bf70fdeeda44ce8f9a2d079d39d857f6adbc7dc0"
   },
   "server": {
     "moduleId": "org.little-games.light-leaks-runtime",

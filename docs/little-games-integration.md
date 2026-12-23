@@ -4,13 +4,11 @@ Date: 2026-12-20. Backlog: SDK-001, SDK-002, INT-001.
 
 ## Source import follow-up
 
-The upstream source has now been found at `https://github.com/kggalvin/gamebrain`
-and pinned to `6438de51aed81cfac9285aba28784d94690f5f09` under `vendor/gamebrain`.
-All 19 menu games have individual folders and original standalone entrypoints
-under `games`; Witches Brew remains an external redirect. The existing native
-Graphogram trial is preserved. See [game index](../games/README.md) for preview
-commands, per-game status, test evidence and publication constraints. This
-source setup does not yet replace the legacy multiplayer with platform sessions.
+The upstream source was used as reference while native ports were authored, but
+it is not stored under this project and is not a deployment dependency.
+Published browser clients and required runtime assets are source-controlled
+under `apps/browser-shell/public`; the web build neither imports Gamebrain nor
+builds games. The existing native Graphogram trial is preserved.
 
 ## Delivered test game
 
@@ -58,8 +56,9 @@ docker run --rm -v "$PWD":/app -w /app test-utilities npm test
 The initializer creates `games/word-circle` from the local movement starter.
 It rejects path-like names, existing directories and a symlinked games root.
 It never writes into little-games. Generated runtime, client, package and tests
-are independently editable. Workspace discovery and `build:games` automatically
-compile and bundle new game directories.
+are independently editable. Workspace discovery finds new game directories.
+Client bundling is an explicit development/release step; normal web and service
+deployment does not build games.
 
 Publication is explicit: add the workspace dependency and TypeScript reference
 to session-service, then register its runtime and manifest in the catalog using

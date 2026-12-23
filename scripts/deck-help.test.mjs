@@ -13,7 +13,7 @@ test('every native Game Deck game has complete session-aware help', () => {
       assert.ok(help[section].every(line => typeof line === 'string' && line.trim().length > 10));
     }
     const text = JSON.stringify(help);
-    for (const label of ['Join table', 'Start round', 'New round', 'LiveKit']) assert.ok(text.includes(label), `${game.id}: ${label}`);
+    for (const label of ['Take a Seat', 'Start Game', 'New Round', 'LiveKit']) assert.ok(text.includes(label), `${game.id}: ${label}`);
     assert.doesNotMatch(text, /PeerJS|masked cameras|body steering|browser host/i);
   }
 });

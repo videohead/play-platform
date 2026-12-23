@@ -97,6 +97,7 @@ export function catalogConformance(catalog: GameCatalog): {
 
 interface Options {
   gamesDir: string;
+  clientAssetsDir?: string;
   operatorToken?: string;
   getCatalog(): GameCatalog;
   replaceCatalog(catalog: GameCatalog): void;
@@ -175,7 +176,12 @@ export function createGameRegistrationHandler(options: Options) {
         }
         return;
       }
-      const loaded = await loadFileCatalog({ gamesDir: options.gamesDir, directories: [directory!], requireRuntime: true });
+          const loaded = await loadFileCatalog({
+            gamesDir: options.gamesDir,
+            clientAssetsDir: options.clientAssetsDir,
+            directories: [directory!],
+            requireRuntime: true,
+          });
       if (loaded.problems.length || loaded.entries.length !== 1) { send(422, { error: 'game_requirements_failed', problems: loaded.problems }); return; }
       const entry = loaded.entries[0]!;
       const current = options.getCatalog();

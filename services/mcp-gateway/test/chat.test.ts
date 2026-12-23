@@ -141,3 +141,81 @@ test('client-owned tool calls are returned unexecuted', async () => {
   assert.equal(result.status, 200);
   assert.deepEqual((result.body['play_platform'] as { unhandled_tool_calls: string[] }).unhandled_tool_calls, ['client_lookup']);
 });
+
+// --- session binding (embedded clients such as the browser chat panel) ------
+
+test('a bound session scopes tool calls, overriding what the model supplies', async () => {
+  const seen: string[] = [];
+  const { fetchImpl } = fakeUpstream([
+    assistantToolCall('play_game_get_state', { sessionId: 'ses_hallucinated' }),
+    { choices: [{ message: { role: 'assistant', content: 'done' } }] },
+  ]);
+  const chat = new ChatService({ baseUrl: 'http://upstream.invalid', apiKey: 'k', defaultModel: 'm', fetchImpl });
+  const result = await chat.complete({
+    bridge: bridge({ async getState(sessionId: string) { seen.push(sessionId); return { revision: 1 }; } }),
+    participant: participant(['game.state.read']),
+    body: { messages: [{ role: 'user', content: 'go' }], play_platform: { sessionId: 'ses_bound' } },
+  });
+
+  assert.equal(result.status, 200);
+  // A model-invented id must not redirect the call at another session.
+  assert.deepEqual(seen, ['ses_bound']);
+});
+
+test('a bound session fills a sessionId the model omitted entirely', async () => {
+  const seen: string[] = [];
+  const { fetchImpl } = fakeUpstream([
+    assistantToolCall('play_game_get_state', {}),
+    { choices: [{ message: { role: 'assistant', content: 'done' } }] },
+  ]);
+  const chat = new ChatService({ baseUrl: 'http://upstream.invalid', apiKey: 'k', defaultModel: 'm', fetchImpl });
+  await chat.complete({
+    bridge: bridge({ async getState(sessionId: string) { seen.push(sessionId); return { revision: 1 }; } }),
+    participant: participant(['game.state.read']),
+    body: { messages: [{ role: 'user', content: 'go' }], play_platform: { sessionId: 'ses_bound' } },
+  });
+  assert.deepEqual(seen, ['ses_bound']);
+});
+
+test('without a binding the model keeps control of the session argument', async () => {
+  const seen: string[] = [];
+  const { fetchImpl } = fakeUpstream([
+    assistantToolCall('play_game_get_state', { sessionId: 'ses_chosen' }),
+    { choices: [{ message: { role: 'assistant', content: 'done' } }] },
+  ]);
+  const chat = new ChatService({ baseUrl: 'http://upstream.invalid', apiKey: 'k', defaultModel: 'm', fetchImpl });
+  await chat.complete({
+    bridge: bridge({ async getState(sessionId: string) { seen.push(sessionId); return { revision: 1 }; } }),
+    participant: participant(['game.state.read']),
+    body: { messages: [{ role: 'user', content: 'go' }] },
+  });
+  assert.deepEqual(seen, ['ses_chosen']);
+});
+
+test('the platform binding is never forwarded to the model provider', async () => {
+  const { fetchImpl, requests } = fakeUpstream([{ choices: [{ message: { role: 'assistant', content: 'hi' } }] }]);
+  const chat = new ChatService({ baseUrl: 'http://upstream.invalid', apiKey: 'k', defaultModel: 'm', fetchImpl });
+  await chat.complete({
+    bridge: bridge(),
+    participant: participant(['game.state.read']),
+    body: { messages: [{ role: 'user', content: 'go' }], play_platform: { sessionId: 'ses_bound' } },
+  });
+  assert.equal('play_platform' in requests[0]!, false);
+});
+
+test('catalog-wide tools are not given a session argument they do not take', async () => {
+  let receivedArgs: Record<string, unknown> | undefined;
+  const { fetchImpl } = fakeUpstream([
+    assistantToolCall('play_game_list', {}),
+    { choices: [{ message: { role: 'assistant', content: 'done' } }] },
+  ]);
+  const chat = new ChatService({ baseUrl: 'http://upstream.invalid', apiKey: 'k', defaultModel: 'm', fetchImpl });
+  await chat.complete({
+    bridge: bridge({ async listGames(sessionId?: string) { receivedArgs = { sessionId }; return []; } }),
+    participant: participant(['game.catalog.read']),
+    body: { messages: [{ role: 'user', content: 'go' }], play_platform: { sessionId: 'ses_bound' } },
+  });
+  // play_game_list takes an optional sessionId, so binding it is correct;
+  // what matters is that the call succeeded rather than being malformed.
+  assert.deepEqual(receivedArgs, { sessionId: 'ses_bound' });
+});

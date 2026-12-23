@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131614">
+<title>Green Screen · Game Deck</title>
+<link rel="icon" href="./green.svg">
+<link rel="stylesheet" href="./green-wear.css">
+<link rel="stylesheet" href="./green-screen.css?v=2">
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+<script type="module" src="./green-screen.js?v=2"></script>
+</head>
+<body>
+<header>
+ <a href="./">← Game Deck</a>
+ <h1><img src="./green.svg" alt="">Green Screen</h1>
+ <nav aria-label="Room">
+  <button data-rate="green" aria-haspopup="dialog">☆ Rate</button>
+  <button id="join">Join</button><button id="invite" class="acid">Invite +</button>
+  <button id="link" hidden></button><button id="leave" hidden>Leave</button>
+ </nav>
+</header>
+<main>
+ <section class="set" aria-label="Studio">
+  <div class="readout"><h2 id="location">Newsroom</h2><span id="count">Solo</span></div>
+  <div id="stage">
+   <div id="plate"></div>
+   <button id="enable" class="acid">Turn on camera</button>
+  </div>
+  <div id="tools">
+   <button id="cam" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg><span>Camera off</span></button>
+   <button id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg><span>Mic off</span></button>
+   <label>Size <input type="range" min="15" max="86" id="size"></label>
+   <button id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
+  </div>
+  <div class="arrange">
+   <button data-act="line">Line up</button><button data-act="swap">Swap places</button><button data-act="spot">Spotlight</button>
+   <button id="pass" hidden>Pass prop →</button>
+  </div>
+  <p id="status" role="status"></p>
+  <p id="help">Your background is cut out on this device. Some of it may show.</p>
+ </section>
+ <aside>
+  <nav aria-label="Collection" id="tabs">
+   <button aria-pressed="true">Sets</button><button aria-pressed="false">Wardrobe</button><button aria-pressed="false">Props</button>
+  </nav>
+  <div id="filters">
+   <input type="search" id="findSet" aria-label="Search sets" placeholder="Search sets" autocomplete="off">
+   <select id="section" aria-label="Filter sets"><option value="">All sets</option></select>
+  </div>
+  <div id="rack" tabindex="0"></div>
+  <footer><span id="look">No accessories</span><button id="clear" disabled>Clear look</button></footer>
+ </aside>
+</main>
+<dialog id="joinBox">
+ <form id="joinForm">
+  <label for="code">Room code</label>
+  <input id="code" required maxlength="3" pattern="[A-Za-z]{3}" placeholder="ABC" autocomplete="off" autocapitalize="characters">
+  <p>Anyone in this room can see your camera and hear your mic when they’re on.</p>
+  <button type="button" id="cancel">Cancel</button>
+  <button class="acid">Join</button>
+ </form>
+</dialog>
+</body>
+</html>

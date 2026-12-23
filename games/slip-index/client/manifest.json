@@ -7,7 +7,7 @@
   "description": "Print at the instant your moving notch crosses the red stripe.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-ea1e1f55297499d3c1aca56e2bf099279afda0ff94e3e710f4ba7e40e6067962"
+    "integrity": "sha256-b531aff3181dee802b043cae0ec46a515eaf1c16a2c302eb289cc382cf20511c"
   },
   "server": {
     "moduleId": "org.little-games.slip-index-runtime",

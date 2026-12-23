@@ -3,12 +3,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 apps/browser-shell/public/library/
-apps/browser-shell/public/tracking/
-apps/browser-shell/public/green-screen/
-apps/browser-shell/public/original-games/
 
-# Third-party source, models, and standalone imports retained only on the
-# development host. They are not cleared for redistribution in this public repo.
+# Third-party source and standalone imports retained only on the development
+# host. Native platform runtime assets live under apps/browser-shell/public.
 vendor/
 games/*/index.html
 games/*/upstream.json

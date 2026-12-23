@@ -7,7 +7,7 @@
   "description": "Describe a private inkblot and find the person with a different print.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-abb103647382a0c50e3da040815f54c31436c60212f3274fa5697892feecfd33"
+    "integrity": "sha256-ee06b572e7cc8a7dc0dedee2f06817f5cf01320480a63e5f2ef8c4a4110897ee"
   },
   "server": {
     "moduleId": "org.little-games.blot-test-runtime",

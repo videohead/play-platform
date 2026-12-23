@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="../graphogram/shape-tag/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1636ee">
+<title>Shape Tag · Game Deck</title>
+<link rel="icon" href="./shape-tag.svg">
+<link rel="stylesheet" href="./style.css?v=faed8c22e8e0">
+<script type="module" src="./app.js?v=faed8c22e8e0"></script>
+<link rel="stylesheet" href="../games/rate-button.css?v=1">
+<script type="module" src="../games/feedback.js?v=4"></script>
+</head>
+<body>
+<main>
+<header>
+ <a href="../../playtest/">← Game Deck</a>
+ <div class="row"><button type="button" data-rate="shape" title="Rate this game" aria-label="Rate this game" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button><button data-do="rules" class="bare">Rules</button><button id="sound" aria-pressed="true" data-do="sound">Sound on</button><button id="leave" hidden data-do="leave">Leave</button></div>
+</header>
+<section id="home">
+ <div class="poster">
+  <div>
+   <h1><span>Shape</span> <span>Tag</span></h1>
+   <p>Match the shape on the beat.</p>
+  </div>
+  <img src="./sprint.svg" alt="" width="700" height="512">
+ </div>
+ <div class="row"><button class="dark" data-do="demo">Play solo</button><button data-do="host">Host a game</button><button data-do="join">Join by code</button></div>
+ <small><span>1–8 players</span> Camera to play · Mic optional</small>
+</section>
+<section id="studio" hidden>
+ <div class="bar"><h2>Shape Tag</h2><div class="row"><span id="room"></span><button id="code" data-do="copy">Copy link</button></div></div>
+ <div id="game">
+  <section id="view">
+   <div id="tiles"></div>
+   <div class="row controls">
+    <button id="cam" data-do="cam">Camera off</button><button id="mic" data-do="mic">Mic off</button>
+    <select id="cameraColor" aria-label="Camera video on this screen">
+     <option value="color">Color</option>
+     <option value="mono">B&amp;W</option>
+    </select>
+    <button id="chat" data-do="chat">Chat</button>
+   </div>
+   <small id="info" role="status"></small>
+  </section>
+  <aside id="director"></aside>
+ </div>
+</section>
+<dialog id="sheet"><button id="close" data-do="close" aria-label="Close">×</button><section id="content"></section><p id="problem" role="alert"></p></dialog>
+<p id="toast" role="status" hidden></p>
+</main>
+<script type="module" src="../../playtest/cues.js?v=cast1"></script>
+</body>
+</html>

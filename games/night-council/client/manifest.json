@@ -7,7 +7,7 @@
   "description": "Vote on the next move of a shared city walker.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-fd970ecc87930ca50f086ec92b5c09bf74e6939b5582203a9ca4c78767bbbfd6"
+    "integrity": "sha256-5244bd5558fdd8696f64d63f2b3df31fe4b0b3b7878740a48ab5526c2560a482"
   },
   "server": {
     "moduleId": "org.little-games.night-council-runtime",

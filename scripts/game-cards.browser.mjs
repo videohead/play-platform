@@ -15,7 +15,10 @@ try {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`${base}/`);
+    await page.goto(`${base}/`).catch(async error => {
+      if (!String(error).includes('ERR_NETWORK_CHANGED')) throw error;
+      await page.goto(`${base}/`);
+    });
     await page.getByLabel('Display name', { exact: true }).fill('Card Tester');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.locator('[data-game-card]').first().waitFor();
@@ -24,19 +27,20 @@ try {
     assert.equal(await card.count(), 1);
     assert.ok((await card.innerText()).includes(game.title));
     assert.ok((await card.innerText()).includes(game.description));
-    const creation = page.waitForResponse(result => result.url().endsWith('/api/session') && result.request().method() === 'POST');
+    const creation = page.waitForResponse(result => result.url().endsWith(`/api/lobby/${encodeURIComponent(game.id)}/join`) && result.request().method() === 'POST');
     await card.click();
     const created = await creation;
-    assert.equal(created.status(), 201);
-    assert.equal(created.request().postDataJSON().gameId, game.id);
+    assert.equal(created.status(), 200);
     const session = await created.json();
-    await page.getByLabel('Switch game').waitFor();
+    await page.getByRole('button', { name: 'Leave room', exact: true }).waitFor();
     const current = await page.request.get(`${base}/api/session/${session.sessionId}`);
     assert.equal(current.status(), 200);
     assert.equal((await current.json()).currentGameId, game.id);
     await page.waitForFunction(() => (document.querySelector('[data-testid="game-mount"]')?.childElementCount ?? 0) > 0);
     assert.deepEqual(errors, []);
     console.log(`PASS Game Card -> session -> plugin: ${game.id}`);
+    await page.getByRole('button', { name: 'Leave room', exact: true }).click();
+    await page.locator('[data-game-card]').first().waitFor();
     await page.close();
   }
 } finally { await browser.close(); }

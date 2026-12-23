@@ -1,0 +1,30 @@
+{
+  "manifestVersion": "0.1.0",
+  "id": "org.play.tagverse",
+  "version": "0.1.0",
+  "sdkRange": ">=0.1.0 <0.2.0",
+  "title": "TagVerse",
+  "description": "Multiplayer tag in a portal-filled arena: chase, evade, teleport, and don't be it when time runs out.",
+  "client": {
+    "entrypoint": "./client.js",
+    "integrity": "sha256-PLACEHOLDER"
+  },
+  "server": {
+    "moduleId": "org.play.tagverse-runtime",
+    "version": "0.1.0"
+  },
+  "players": {
+    "min": 2,
+    "max": 10
+  },
+  "capabilities": {
+    "rendering": ["canvas2d"],
+    "transports": ["authoritative-ws"],
+    "agentRoles": ["player", "observer"]
+  },
+  "tests": {
+    "gameplay": "tagverse",
+    "unit": "games/tagverse/dist/test/game.test.js",
+    "players": 2
+  }
+}

@@ -16,10 +16,11 @@ const catalog = GameCatalog.default();
 
 const manager = new SessionManager({ durable, ephemeral, catalog, config: cfg });
 const GAMES_DIR = process.env['GAMES_DIR'] ?? new URL('../../../../games/', import.meta.url).pathname;
+const CLIENT_ASSETS_DIR = process.env['CLIENT_ASSETS_DIR'] ?? new URL('../../../../apps/browser-shell/public/games/', import.meta.url).pathname;
 const tokenFile = process.env['GAME_REGISTRATION_TOKEN_FILE'];
 const operatorToken = tokenFile ? readFileSync(tokenFile, 'utf8').trim() : process.env['GAME_REGISTRATION_TOKEN'];
 const handleGames = createGameRegistrationHandler({
-  gamesDir: GAMES_DIR, operatorToken,
+  gamesDir: GAMES_DIR, clientAssetsDir: CLIENT_ASSETS_DIR, operatorToken,
   getCatalog: () => manager.getCatalog(),
   replaceCatalog: next => manager.replaceCatalog(next),
   reload: reloadCatalog,
@@ -56,6 +57,61 @@ const httpServer = createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/admin/')) {
     try { await handleAdmin(req, res); }
     catch { if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'admin_failed' })); }
+    return;
+  }
+
+  if (url.pathname === '/api/lobby' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(await manager.listPublicRooms()));
+    return;
+  }
+
+  const lobbyMatch = /^\/api\/lobby\/([^/]+)\/join$/.exec(url.pathname);
+  const lobbyLeaveMatch = /^\/api\/lobby\/([^/]+)\/leave$/.exec(url.pathname);
+  const assumeHostMatch = /^\/api\/session\/([^/]+)\/host$/.exec(url.pathname);
+  if ((lobbyMatch || lobbyLeaveMatch || assumeHostMatch) && req.method === 'POST') {
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += Buffer.byteLength(chunk);
+        if (size > 16384) {
+          res.writeHead(413, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Request too large.' }));
+          return;
+        }
+        chunks.push(chunk as Buffer);
+      }
+      const body: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new SyntaxError('Invalid body');
+      const options = body as { token?: unknown; persona?: unknown };
+      if (options.token !== undefined && typeof options.token !== 'string') throw new SyntaxError('Invalid token');
+      if (assumeHostMatch) {
+        if (typeof options.token !== 'string') throw new ManagerError('unauthorized', 'Participant token required.', false);
+        const host = await manager.assumeHost(decodeURIComponent(assumeHostMatch[1]!), options.token);
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(host));
+      } else if (lobbyMatch) {
+        const joined = await manager.joinPublicRoom(decodeURIComponent(lobbyMatch[1]!), {
+          token: options.token as string | undefined, persona: options.persona,
+        });
+        manager.schedulePublicDisconnect(joined.sessionId, joined.participantId);
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(joined));
+      } else {
+        const sessionId = decodeURIComponent(lobbyLeaveMatch![1]!);
+        const participant = typeof options.token === 'string' ? await manager.authenticate(sessionId, options.token) : undefined;
+        if (!participant) throw new ManagerError('unauthorized', 'Invalid participant token.', false);
+        await manager.leavePublicRoom(sessionId, participant.participantId);
+        res.writeHead(204);
+        res.end();
+      }
+    } catch (error) {
+      const status = error instanceof SyntaxError || error instanceof URIError ? 400
+        : error instanceof ManagerError ? (error.code === 'game_not_found' || error.code === 'session_not_found' ? 404 : error.code === 'switch_not_allowed' ? 409 : 401) : 500;
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: error instanceof ManagerError ? error.message : status === 400 ? 'Invalid request.' : 'Lobby unavailable.' }));
+    }
     return;
   }
 
@@ -118,6 +174,15 @@ const httpServer = createServer(async (req, res) => {
   }
 
   const sessionMatch = /^\/api\/session\/([^/]+)$/.exec(url.pathname);
+  const graphAccess = /^\/api\/session\/([^/]+)\/graphogram-access$/.exec(url.pathname);
+  if (graphAccess && req.method === 'GET') {
+    const token = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
+    const participant = token ? await manager.authenticate(graphAccess[1]!, token) : undefined;
+    const info = participant ? await durable.getSession(graphAccess[1]!) : undefined;
+    const valid = info?.currentGameId === 'org.little-games.graphogram' && info.gameInstanceId === url.searchParams.get('instance') && participant?.role !== 'observer';
+    res.writeHead(!participant ? 401 : valid ? 200 : 403, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ allowed: Boolean(valid) })); return;
+  }
   if (sessionMatch && req.method === 'GET') {
     const info = await durable.getSession(sessionMatch[1]!);
     if (!info) {
@@ -149,7 +214,7 @@ const httpServer = createServer(async (req, res) => {
  * location (services/session-service/dist/src/server.js -> ../../../games).
  */
 async function reloadCatalog() {
-  const result = await loadFileCatalog({ gamesDir: GAMES_DIR, requireRuntime: true });
+  const result = await loadFileCatalog({ gamesDir: GAMES_DIR, clientAssetsDir: CLIENT_ASSETS_DIR, requireRuntime: true });
   // Merge: file-registered games win on id collisions; the current catalog's
   // entries (compiled-in defaults plus previously loaded files) survive when
   // no directory claims their id. Runtimes come from the file loader for

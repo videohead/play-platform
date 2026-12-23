@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Semantic Systems · Game Deck</title>
+<link rel="icon" href="./semantic.svg">
+<link rel="stylesheet" href="./semantic.css?v=5">
+<script type="module" src="./semantic.js?v=5"></script>
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body>
+<header>
+ <a href="./">← Game Deck</a>
+ <button class="bare" data-rate="semantic" aria-haspopup="dialog">☆ Rate</button>
+ <span id="network" role="status">Solo · 1–5</span>
+ <button id="invite" class="solid">Invite</button>
+ <button id="join" aria-haspopup="dialog">Join</button>
+ <button id="copy" hidden></button>
+ <button id="leave" hidden>Leave</button>
+</header>
+<main>
+ <div class="mast">
+  <h1>Semantic Systems</h1>
+  <div id="operations">
+   <button id="hold" aria-pressed="false" title="Freeze the current lighting and tones">Hold</button>
+   <button id="blackout" aria-pressed="false" title="Cut the lighting and tones. Calls stay live.">Blackout</button>
+   <span id="guest" hidden>Host controls light</span>
+  </div>
+ </div>
+ <p id="notice" role="status"></p>
+ <div class="stage">
+  <section aria-label="Video chat" id="cast">
+   <div id="people"></div>
+   <nav aria-label="Your media">
+    <button id="cam" aria-pressed="false">Camera off</button>
+    <button id="mic" aria-pressed="false">Mic off</button>
+    <button id="sound" aria-pressed="false">Tones off</button>
+    <button id="listen" hidden>Hear the room</button>
+   </nav>
+  </section>
+  <section aria-label="Scene cues" id="score">
+   <div class="bar"><h2 id="cueTitle">Scene cues</h2><span id="mode">Live · 00</span></div>
+   <dl>
+    <div><dt>Tone <small id="toneClue"></small></dt><dd><span id="tone">Neutral</span><span id="mark" aria-hidden="true">◌</span></dd></div>
+    <div><dt>Intent <small id="intentClue"></small></dt><dd id="intent">Tell</dd></div>
+    <div><dt>Story <small id="storyClue"></small></dt><dd id="story">Pause</dd></div>
+   </dl>
+   <div id="caption">
+    <small id="speaker">Last line</small>
+    <p id="quote" role="status">Type a line or speak to change the light and sound.</p>
+   </div>
+  </section>
+ </div>
+ <form id="lines">
+  <input type="text" id="words" placeholder="We found the moon in the river." maxlength="360" required aria-label="Your line for the room" autocomplete="off">
+  <button id="speak" type="button" aria-haspopup="dialog">Speak</button>
+  <button id="send" class="solid">Send + cue</button>
+ </form>
+ <footer>
+  <div role="status"><span id="speechState"></span><span id="analysis">Local tags</span></div>
+  <button id="settings" aria-haspopup="dialog">Cue settings</button>
+ </footer>
+ <p class="hint"><a href="#reading" id="toNotes" hidden>Reading ↓</a> Send shares your line and tags. Hold and Blackout leave calls live.</p>
+ <section id="reading" aria-label="Latest reading" aria-live="polite" hidden></section>
+ <section id="recent" aria-label="Recent lines" hidden>
+  <div class="bar"><h2>Recent lines</h2><button id="clear" class="bare">Clear on this device</button></div>
+  <ol id="history"></ol>
+ </section>
+</main>
+
+<dialog id="door" aria-labelledby="joinLabel">
+ <form>
+  <label id="joinLabel">Room code<input id="code" required maxlength="3" pattern="[a-zA-Z]{3}" placeholder="ABC" autocapitalize="characters" autocomplete="off"></label>
+  <div class="bar"><button type="button" data-close>Cancel</button><button class="solid">Join</button></div>
+ </form>
+</dialog>
+<dialog id="speechDialog" aria-labelledby="speechTitle">
+ <h3 id="speechTitle">Speak in English</h3>
+ <p>Your browser handles English dictation and may send audio to its speech service. Get permission from everyone nearby. Leave out private details.</p>
+ <p><b>Dictate once</b> fills in your next line for review.</p>
+ <p><b>Live cues</b> previews words here and sends each finished phrase and its tags to the room. Listening resumes after pauses until you stop it.</p>
+ <label id="liveOptIn" hidden><input type="checkbox" id="liveModel"> Also send my finished phrases to the paired AI server for this live session.</label>
+ <p>This uses your microphone even when the call mic is off.</p>
+ <div class="bar"><button type="button" data-close>Cancel</button><button id="once">Dictate once</button><button id="live" class="solid">Live cues</button></div>
+</dialog>
+<dialog id="options" aria-labelledby="optionsTitle">
+ <div class="bar"><h3 id="optionsTitle">Cue settings</h3><button data-close>Done</button></div>
+ <p>Local word patterns suggest a tone, an intent and a story beat. Notes offer one way to play the line. Live speech has its own AI switch under Speak.</p>
+ <label><input id="ai" type="checkbox"> AI for lines I send manually</label>
+ <p id="aiHelp"></p>
+ <label><input id="mono" type="checkbox"> Black and white video</label>
+ <label><input id="output" type="checkbox"> Local cue output</label>
+ <p>Dispatch <code>playtest:cue</code> in this page for a connected lighting or sound script. Only tags and cue values are included. No hardware is connected here.</p>
+ <output id="monitor" hidden></output>
+ <p>Use Invite to share a three-letter code. People you admit see and hear any enabled cameras and microphones.</p>
+</dialog>
+</body>
+</html>

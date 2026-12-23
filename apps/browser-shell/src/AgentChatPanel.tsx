@@ -40,11 +40,30 @@ const SUGGESTIONS = [
   'Send a message to the players.',
 ];
 
+/**
+ * The prompt teaches the platform's read-before-act loop rather than listing
+ * tools, which the gateway already advertises with schemas. The ordering is
+ * the point: `play_game_describe` returns the shared description tree
+ * (entities, actions, rules, phases, termination), so a model can learn an
+ * unfamiliar game in one call instead of inferring rules from a raw snapshot.
+ */
 function systemPrompt(sessionId: string, gameId: string): string {
-  const sessionLine = sessionId
-    ? `You are an agent in a live Play Platform session (${sessionId}, game ${gameId}). Use the platform tools to observe the session, message players, and act in the game when asked. Keep messages short and friendly.`
-    : `You are an agent on the Play Platform. The player is on the home screen choosing a game. Use the platform tools to describe games, create a session, or join one when asked.`;
-  return sessionLine;
+  if (!sessionId) {
+    return [
+      'You are an agent on the Play Platform. The player is on the home screen choosing a game.',
+      'Use play_game_list to see the catalog, and answer questions about games from it.',
+      'Keep replies short and friendly.',
+    ].join(' ');
+  }
+  return [
+    `You are an agent in a live Play Platform session (${sessionId}, game ${gameId}).`,
+    'Session tools default to this session, so you may omit sessionId.',
+    'Before explaining or playing an unfamiliar game, call play_game_describe: it returns a tree of entities, actions (with payload schemas and examples), rules, phases and termination conditions, and tells you how much the game actually documented via `completeness`.',
+    'Then read play_game_get_state for the live position, and play_game_legal_actions for what this seat may do right now.',
+    'Before submitting anything consequential, check it with play_game_simulate_action, which reports whether the action would be accepted and what state it would produce without changing the game.',
+    'Only then call play_game_submit_action.',
+    'Keep messages short and friendly, and say plainly when a game documents too little for you to be sure.',
+  ].join(' ');
 }
 
 export function AgentChatPanel({ sessionId, gameId }: Props): JSX.Element {
@@ -115,6 +134,9 @@ export function AgentChatPanel({ sessionId, gameId }: Props): JSX.Element {
           model: settings.model.trim() || undefined,
           messages,
           stream: false,
+          // Binds tool calls to the session this panel is mounted in, so the
+          // model never has to copy an id it might get wrong.
+          ...(sessionId ? { play_platform: { sessionId } } : {}),
         }),
         signal: ctrl.signal,
       });

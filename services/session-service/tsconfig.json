@@ -80,6 +80,18 @@
     },
     {
       "path": "../../games/tiny-planet"
+    },
+    {
+      "path": "../../games/pixel-racers"
+    },
+    {
+      "path": "../../games/human-circuit"
+    },
+    {
+      "path": "../../games/chaos-controller"
+    },
+    {
+      "path": "../../games/signal-lost"
     }
   ]
 }

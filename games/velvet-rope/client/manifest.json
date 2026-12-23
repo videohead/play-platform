@@ -7,7 +7,7 @@
   "description": "Find a club with space before the doors close.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-ec00096b1b89724421832469403eb18f0c578367650d66245bfbc9c84cadef35"
+    "integrity": "sha256-68725b7669e0fe38b988297bd006189485e0a69a633a767a8aa59c95330e398a"
   },
   "server": {
     "moduleId": "org.little-games.velvet-rope-runtime",

@@ -18,6 +18,7 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/games ./games
+COPY --from=build /app/apps/browser-shell/public/games ./apps/browser-shell/public/games
 COPY --from=build /app/services/session-service/dist ./services/session-service/dist
 COPY --from=build /app/services/session-service/package.json ./services/session-service/package.json
 EXPOSE 8940

@@ -37,6 +37,12 @@ export function App(): JSX.Element {
   const [session, setSession] = useState<SessionJoinedInfo | null>(null);
   const [joinUrl, setJoinUrl] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [inviteStatus, setInviteStatus] = useState('');
+  const [publicGameId, setPublicGameId] = useState('');
+  const [roomToken, setRoomToken] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const [assumingHost, setAssumingHost] = useState(false);
+  const [rooms, setRooms] = useState<{ gameId: string; players: number; maxPlayers: number }[]>([]);
   const [games, setGames] = useState<PluginManifest[]>([]);
   const [online, setOnline] = useState(false);
   const [participants, setParticipants] = useState<{ participantId: string; role: string; kind: string; persona?: Persona }[]>([]);
@@ -52,6 +58,19 @@ export function App(): JSX.Element {
   const params = new URLSearchParams(location.search);
   const urlSession = params.get('sessionId') ?? '';
   const urlInvite = params.get('invite') ?? '';
+  const urlRoom = params.get('room') ?? '';
+
+  useEffect(() => {
+    if (phase !== 'home') return;
+    let disposed = false;
+    const refresh = () => void fetch(apiUrl('/api/lobby'))
+      .then(async response => { if (!response.ok) throw new Error('Lobby unavailable'); return response.json() as Promise<typeof rooms>; })
+      .then(list => { if (!disposed) setRooms(list); })
+      .catch(() => { if (!disposed) setError('Lobby unavailable. Please retry shortly.'); });
+    refresh();
+    const timer = setInterval(refresh, 3000);
+    return () => { disposed = true; clearInterval(timer); };
+  }, [phase]);
 
   useEffect(() => {
     void fetch(apiUrl('/api/games'))
@@ -62,6 +81,8 @@ export function App(): JSX.Element {
 
   /** Load a game plugin into the viewport; tears down the previous one. */
   const loadPlugin = useCallback(async (manifest: PluginManifest, client: SessionClient): Promise<void> => {
+    gameMedia.setGame(manifest.id, client.currentGameInstanceId());
+    if (client.latestSnapshot) gameMedia.updateVoiceRoutes(client.latestSnapshot.gameInstanceId, client.participantId, client.latestSnapshot.state);
     if (hostRef.current) {
       await hostRef.current.stop('switch'); // idempotent dispose; media untouched
       hostRef.current = null;
@@ -98,7 +119,7 @@ export function App(): JSX.Element {
     });
     const bridge = new AuthoritativeActionBridge(client.sessionIdOf(), client.currentGameInstanceId(), transport);
     const host = new PluginHost(client.sessionIdOf(), () => instanceId, mountRef.current, bridge,
-      { participantId: client.participantId, role: client.role, media: gameMedia });
+      { participantId: client.participantId, role: client.role, media: gameMedia, conversation: (request, signal) => client.conversation(request, signal) });
     if (client.latestSnapshot?.gameInstanceId === instanceId) host.latestSnapshot = client.latestSnapshot;
 
     const offEvent = client.on((e) => {
@@ -125,19 +146,33 @@ export function App(): JSX.Element {
     (e: SessionEvent, client: SessionClient): void => {
       switch (e.kind) {
         case 'joined':
+          gameMedia.setGame(e.info.gameManifest.id, e.info.gameInstanceId);
           setSession(e.info);
           setPhase('in-session');
           break;
         case 'participants':
           setParticipants(e.participants as { participantId: string; role: string; kind: string; persona?: Persona }[]);
+          {
+            const own = e.participants.find(participant => participant.participantId === client.participantId);
+            if (own && (own.role === 'host' || own.role === 'player' || own.role === 'observer')) {
+              client.role = own.role;
+              const role = own.role;
+              setSession(current => current && current.role !== role ? { ...current, role } : current);
+            }
+          }
           break;
         case 'snapshot':
+          gameMedia.updateVoiceRoutes(e.snapshot.gameInstanceId, client.participantId, e.snapshot.state);
           setStatusLine(`rev ${e.snapshot.revision}`);
           break;
         case 'delta':
+          gameMedia.updateVoiceRoutes(e.gameInstanceId, client.participantId, e.delta);
           setStatusLine(`rev ${e.toRevision}`);
           break;
         case 'switchPrepare':
+          if (e.targetGameId === 'org.little-games.graphogram' || gameMedia.voicePolicy().restricted) {
+            gameMedia.setGame('org.little-games.graphogram', 'switching');
+          }
           setStatusLine(`switching to ${e.targetGameId} (epoch ${e.epoch})`);
           break;
         case 'switchCommit': {
@@ -150,7 +185,7 @@ export function App(): JSX.Element {
               if (!res.ok) return;
               const info = (await res.json()) as { currentGameId: string };
               const target = gamesRef.current.find((g) => g.id === info.currentGameId);
-              if (target) await loadPlugin(target, client);
+              if (target) setSession(current => current ? { ...current, gameManifest: target, gameInstanceId: client.currentGameInstanceId() } : current);
             } catch {
               // Plugin reload is best-effort; the WS fanout keeps state flowing.
             }
@@ -182,6 +217,7 @@ export function App(): JSX.Element {
   const startClient = useCallback(
     (sessionId: string, token: string): void => {
       const client = new SessionClient(WS_URL);
+      setRoomToken(token);
       clientRef.current = client;
       client.on((e) => handleEvent(e, client));
       client.join(sessionId, token, persona ?? undefined);
@@ -196,12 +232,15 @@ export function App(): JSX.Element {
       setError('');
       if (urlSession && urlInvite) {
         void joinWithInvite(p);
+      } else if (urlRoom) {
+        autoJoined.current = true;
+        void joinPublicGame(urlRoom, p);
       } else {
         setPhase('home');
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [urlSession, urlInvite],
+    [urlSession, urlInvite, urlRoom],
   );
 
   useEffect(() => {
@@ -228,6 +267,69 @@ export function App(): JSX.Element {
       setPhase('home');
     }
   }, [startClient]);
+
+  const joinPublicGame = useCallback(async (gameId: string, identity = persona): Promise<void> => {
+    if (!identity) { setPhase('login'); return; }
+    setError('');
+    setPhase('joining');
+    try {
+      const key = `play-platform.room.${gameId}`;
+      const token = sessionStorage.getItem(key) ?? undefined;
+      const response = await fetch(apiUrl(`/api/lobby/${encodeURIComponent(gameId)}/join`), {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ persona: identity, token }),
+      });
+      const body = await response.json() as { sessionId: string; token: string; error?: string };
+      if (!response.ok) throw new Error(body.error ?? 'Could not join room.');
+      sessionStorage.setItem(key, body.token);
+      setPublicGameId(gameId);
+      setRoomToken(body.token);
+      const roomUrl = new URL(`${BASE || ''}/`, location.origin);
+      roomUrl.searchParams.set('room', gameId);
+      history.replaceState(null, '', roomUrl);
+      setJoinUrl(roomUrl.href);
+      setInviteStatus('');
+      void QRCode.toDataURL(roomUrl.href, { width: 220 }).then(setQrDataUrl);
+      startClient(body.sessionId, body.token);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not join room.');
+      setPhase('home');
+    }
+  }, [persona, startClient]);
+
+  const leavePublicRoom = async (): Promise<void> => {
+    setLeaving(true);
+    try {
+      const response = await fetch(apiUrl(`/api/lobby/${encodeURIComponent(clientRef.current?.sessionIdOf() ?? '')}/leave`), {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: roomToken }),
+      });
+      if (!response.ok) throw new Error('Could not leave room. Please retry.');
+      sessionStorage.removeItem(`play-platform.room.${publicGameId}`);
+      clientRef.current?.close();
+      location.assign(`${BASE || ''}/`);
+    } catch (failure) {
+      setStatusLine(failure instanceof Error ? failure.message : 'Could not leave room.');
+      setLeaving(false);
+    }
+  };
+
+  const assumeHost = async (): Promise<void> => {
+    setAssumingHost(true);
+    try {
+      const response = await fetch(apiUrl(`/api/session/${encodeURIComponent(clientRef.current?.sessionIdOf() ?? '')}/host`), {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: roomToken }),
+      });
+      if (!response.ok) {
+        const body = await response.json() as { error?: string };
+        throw new Error(body.error ?? 'Could not assume host. Please retry.');
+      }
+      setStatusLine('You are now the host.');
+    } catch (failure) {
+      setStatusLine(failure instanceof Error ? failure.message : 'Could not assume host.');
+    } finally {
+      setAssumingHost(false);
+    }
+  };
 
   const joinWithInvite = useCallback(
     async (p?: Persona | null): Promise<void> => {
@@ -270,8 +372,11 @@ export function App(): JSX.Element {
     if (urlSession && urlInvite && !autoJoined.current) {
       autoJoined.current = true;
       void joinWithInvite();
+    } else if (urlRoom && persona && !autoJoined.current) {
+      autoJoined.current = true;
+      void joinPublicGame(urlRoom);
     }
-  }, [urlSession, urlInvite, joinWithInvite]);
+  }, [urlSession, urlInvite, urlRoom, persona, joinWithInvite, joinPublicGame]);
 
   useEffect(
     () => () => {
@@ -287,7 +392,7 @@ export function App(): JSX.Element {
   }
 
   if (phase === 'home') {
-    return <HomeScreen persona={persona} games={games} error={error} onPick={(id) => void createAndJoin(id)} onChangeIdentity={() => setPhase('login')} />;
+    return <HomeScreen persona={persona} games={games} rooms={rooms} error={error} onPick={(id) => { autoJoined.current = true; void joinPublicGame(id); }} onPrivate={(id) => void createAndJoin(id)} onChangeIdentity={() => setPhase('login')} />;
   }
 
   if (phase !== 'in-session' || !session) {
@@ -331,7 +436,15 @@ export function App(): JSX.Element {
           <span style={{ color: online ? 'var(--accent)' : 'var(--warn)', fontSize: 13 }} title={online ? 'Connected' : 'Disconnected'}>
             {online ? '● live' : '○ offline'}
           </span>
-          <select
+          {session.role === 'player' && (
+            <button type="button" disabled={!online || assumingHost || leaving} onClick={() => void assumeHost()}>
+              {assumingHost ? 'Assuming host...' : 'Assume host'}
+            </button>
+          )}
+          {session.role === 'host' && <span style={styles.muted}>You are host</span>}
+          {publicGameId ? (
+            <button type="button" disabled={leaving} onClick={() => void leavePublicRoom()}>Leave room</button>
+          ) : <select
             disabled={!online || games.length < 2}
             defaultValue=""
             aria-label="Switch game"
@@ -349,11 +462,40 @@ export function App(): JSX.Element {
                 {g.id}
               </option>
             ))}
-          </select>
+          </select>}
         </span>
       </header>
       <div style={styles.body}>
         <aside style={styles.side}>
+          {joinUrl && (
+            <section aria-label="Invite friends" style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+              <h3 style={styles.sideH}>Invite friends</h3>
+              <input
+                aria-label="Room invite link"
+                readOnly
+                value={joinUrl}
+                onFocus={(event) => event.currentTarget.select()}
+                style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', fontSize: 12 }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(joinUrl)
+                    .then(() => setInviteStatus('Link copied'))
+                    .catch(() => setInviteStatus('Select the link and copy it manually.'));
+                }}
+              >
+                Copy invite link
+              </button>
+              {inviteStatus && <p role="status" style={styles.muted}>{inviteStatus}</p>}
+              {qrDataUrl && (
+                <details>
+                  <summary>QR code</summary>
+                  <img src={qrDataUrl} alt="Room invite QR code" width={220} height={220} style={{ display: 'block', maxWidth: '100%', height: 'auto', marginTop: 8 }} />
+                </details>
+              )}
+            </section>
+          )}
           <h3 style={styles.sideH}>People</h3>
           <ul style={styles.list}>
             {participants.map((p) => (
@@ -370,7 +512,13 @@ export function App(): JSX.Element {
             ))}
           </ul>
           <h3 style={styles.sideH}>Media</h3>
-          <SessionMedia url={session.mediaUrl} token={session.mediaToken} participants={participants} gameMedia={gameMedia} />
+          <SessionMedia
+            url={session.mediaUrl}
+            token={session.mediaToken}
+            iceServers={session.iceServers}
+            participants={participants}
+            gameMedia={gameMedia}
+          />
           <p style={styles.muted}>Status: {statusLine || '—'}</p>
           <AgentChatPanel
             sessionId={clientRef.current?.sessionIdOf() ?? ''}

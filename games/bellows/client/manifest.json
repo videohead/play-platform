@@ -7,7 +7,7 @@
   "description": "Tune the pipes and hold a chord together until the sound takes root.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-79f4a81c92f4b9e9efc8cfb1b333c67cc8b39b81e13989d51d929c700434336e"
+    "integrity": "sha256-39e7b76a1a0fe30dc43f1bd9bae286119f2e0131e2e7d36a5e781489a54b90da"
   },
   "server": {
     "moduleId": "org.little-games.bellows-runtime",

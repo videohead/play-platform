@@ -71,12 +71,20 @@ export function createDeckClient(slug) {
     const seated = frame.members.includes(context.participantId);
     join.hidden = seated || context.role === 'observer'; join.disabled = pending || !active;
     start.hidden = context.role !== 'host'; start.disabled = pending || !seated || !active;
-    start.textContent = frame.phase === 'ready' ? 'Start round' : 'New round';
+    start.textContent = frame.phase === 'ready' ? 'Start Game' : 'New Round';
     bots.hidden = frame.members.length !== 1 || context.role !== 'host';
     count.textContent = `${frame.members.length} / 8 players`;
     clock.hidden = game.id === 'dead-air' && frame.phase === 'playing';
     clock.textContent = frame.phase === 'playing' ? `${Math.max(0, Math.ceil(game.duration - frame.tick / 20))} s` : frame.phase === 'finished' ? 'Round complete' : '';
-    for (const button of buttons) button.disabled = !active || frame.phase !== 'playing' || frame.me < 0;
+    for (const [index, button] of buttons.entries()) {
+      button.disabled = !active || frame.phase !== 'playing' || frame.me < 0;
+      if (game.selectedAction) {
+        const selected = frame.state ? game.selectedAction(frame.state, { me: frame.me }) : -1;
+        button.setAttribute('aria-pressed', String(selected === index));
+        button.style.background = selected === index ? game.accent : 'transparent';
+        button.style.color = selected === index ? game.paper : 'inherit';
+      }
+    }
   }
   function receive(snapshot) {
     if (snapshot.gameInstanceId !== context?.gameInstanceId) return;
@@ -117,6 +125,13 @@ export function createDeckClient(slug) {
       const shadow = root.attachShadow({ mode: 'open' });
       shadow.innerHTML = `<style>:host{display:block}*{box-sizing:border-box}header,.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}h2{font:600 24px Georgia;margin:0;flex:1}canvas{display:block;width:100%;aspect-ratio:8/5;touch-action:none}button,select{font:inherit;padding:8px 12px;border:1px solid currentColor;border-radius:4px;background:transparent;color:inherit;max-width:100%;white-space:normal}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}p{margin:8px 0;line-height:1.4;font:14px Georgia}#status{min-height:20px}#notice{color:#b22222}[hidden]{display:none!important}</style><header><h2></h2><span id="count"></span><span id="clock"></span></header><canvas width="1000" height="625" tabindex="0"></canvas><p id="status" role="status"></p><div class="controls" id="actions"></div><div class="controls"><button id="join">Join table</button><button id="start">Start round</button><select id="bots" aria-label="Solo computer players"></select><button id="tones" aria-pressed="false">Tones on</button></div><p id="rules"></p><p id="notice" role="alert"></p>`;
       shadow.querySelector('h2').textContent = game.title; shadow.querySelector('#rules').textContent = game.rules;
+      const setup = shadow.querySelector('#join').parentElement;
+      setup.setAttribute('aria-label', 'Game setup');
+      setup.setAttribute('role', 'group');
+      shadow.querySelector('#join').textContent = 'Take a Seat';
+      shadow.querySelector('#start').textContent = 'Start Game';
+      shadow.querySelector('header').after(setup);
+      shadow.querySelector('#actions').append(shadow.querySelector('#tones'));
       const help = DECK_HELP[slug];
       const disclosure = document.createElement('details');
       disclosure.dataset.gameHelp = slug;

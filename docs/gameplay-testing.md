@@ -68,3 +68,15 @@ docker compose -f compose.integration.yaml down
 Unit tests (`npm test`) and homepage checks (`npm run test:game-cards`) remain
 separate from gameplay. Use focused cases during development and the full run
 for shared-runtime/media changes or release validation.
+
+Named game actions have one visible control: the accessible HTML button row.
+Deck games place their setup group above the board: `Take a Seat`, `Start Game`,
+then `New Round` once started. Only the host starts rounds, and Start Game stays
+disabled until the host is seated. Gameplay inputs remain disabled until an
+active round includes the player. Horse Trade follows the same setup convention
+in its custom layout.
+Do not also paint copies of those buttons into the canvas. Board targets and
+direct manipulation remain part of the game surface. Choice highlights belong
+on the real buttons using `aria-pressed`; the deck renderer supports the optional
+`selectedAction(state, environment)` hook for this. Life Raft and two-player
+Blot Test cover this convention with canvas-label and host/guest browser checks.

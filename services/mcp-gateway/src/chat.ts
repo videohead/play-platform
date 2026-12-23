@@ -15,8 +15,9 @@
  * configured OpenAI-compatible upstream (LiteLLM on this host).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { z } from 'zod';
 import { MCP_TOOLS, type McpToolName } from '@play-platform/contracts';
-import { TOOL_DEFINITIONS, callTool, ToolError, type BridgeParticipant, type PlatformBridge } from './tools.js';
+import { TOOL_DEFINITIONS, toolSchemas, callTool, ToolError, type BridgeParticipant, type PlatformBridge } from './tools.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const DEFAULT_MAX_TOOL_ROUNDS = 6;
@@ -43,6 +44,17 @@ interface ChatMessage {
 
 const PLAY_TOOL_NAMES = new Set<string>(MCP_TOOLS.map((t) => t.name));
 const SCOPE_BY_TOOL = new Map<string, string>(MCP_TOOLS.map((t) => [t.name, t.scope]));
+
+/**
+ * Tools whose first argument is a session. Derived from the tool schemas so
+ * a new session-scoped tool is bound automatically rather than silently
+ * missing from this list.
+ */
+const SESSION_SCOPED_TOOLS = new Set<string>(
+  Object.entries(toolSchemas)
+    .filter(([, schema]) => 'sessionId' in (schema as z.ZodObject<z.ZodRawShape>).shape)
+    .map(([name]) => name),
+);
 
 /**
  * Platform tools in OpenAI function form, limited to the caller's scopes.
@@ -130,11 +142,25 @@ export class ChatService {
     const messages = [...(input.body['messages'] as ChatMessage[])];
     const clientTools = Array.isArray(input.body['tools']) ? (input.body['tools'] as Record<string, unknown>[]) : [];
     const tools = [...toolsForParticipant(input.participant), ...clientTools];
+    // Session binding: a caller embedded in a session (the browser chat
+    // panel) names it once here instead of trusting the model to copy an id
+    // into every tool call.
+    //
+    // The binding overrides whatever the model supplies rather than merely
+    // filling a gap. Models do invent plausible-looking session ids, and a
+    // panel mounted in one session has no business reaching another: scoping
+    // the request keeps a persuasive prompt from redirecting an operator
+    // token at someone else's game. Clients that genuinely need to address
+    // several sessions simply omit the binding.
+    const context = (input.body['play_platform'] ?? {}) as { sessionId?: unknown };
+    const boundSessionId = typeof context.sessionId === 'string' && context.sessionId.length > 0 ? context.sessionId : undefined;
     const passthrough = { ...input.body };
     delete passthrough['messages'];
     delete passthrough['tools'];
     delete passthrough['stream'];
     delete passthrough['model'];
+    // Platform-only key: upstream model providers must never see it.
+    delete passthrough['play_platform'];
 
     const executed: { tool: string; ok: boolean }[] = [];
     for (let round = 0; round <= this.maxToolRounds; round++) {
@@ -165,6 +191,14 @@ export class ChatService {
       for (const call of playCalls) {
         let args: unknown = {};
         try { args = call.function.arguments ? JSON.parse(call.function.arguments) : {}; } catch { args = {}; }
+        if (boundSessionId && args && typeof args === 'object' && !Array.isArray(args)) {
+          const record = args as Record<string, unknown>;
+          // Only tools that take a sessionId are rewritten; catalog-wide
+          // tools such as play_game_list keep their own argument shape.
+          if ('sessionId' in record || SESSION_SCOPED_TOOLS.has(call.function.name)) {
+            record['sessionId'] = boundSessionId;
+          }
+        }
         let result: unknown;
         let ok = true;
         try {

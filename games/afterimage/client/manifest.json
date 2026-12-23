@@ -7,7 +7,7 @@
   "description": "Watch the shutters, then identify which one opened first or last.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-178e80553f6b5712c181c62dea4088619faafbcc76247b302a12580ea25b82c6"
+    "integrity": "sha256-f797be71322555c8dc0685c041ba2bd65e00ae5e78bb8d89b4397e2fcb355539"
   },
   "server": {
     "moduleId": "org.little-games.afterimage-runtime",

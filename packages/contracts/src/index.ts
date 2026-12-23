@@ -160,6 +160,7 @@ export interface GameSnapshot {
 }
 
 export interface GameContext {
+  readonly conversation?: (request: { character: number; text: string; previous?: string; memory?: Array<{ user: string; assistant: string }>; words?: number; tone?: number }, signal?: AbortSignal) => Promise<string>;
   readonly media?: GameMedia;
   readonly sessionId: SessionId;
   readonly gameInstanceId: GameInstanceId;
@@ -203,6 +204,153 @@ export interface ActionContext {
   grantedScopes: ReadonlySet<string>;
 }
 
+// ---------------------------------------------------------------------------
+// Live direction (ADR-011): content, parameters and pacing changed mid-game
+// ---------------------------------------------------------------------------
+/**
+ * A directive is the one way authoritative state changes outside a player
+ * action. Orchestrators use it to add content (questions, scenarios, courses,
+ * story beats), retune parameters and control pacing while a round is live.
+ *
+ * Directives are deliberately NOT actions: they carry no seat, so a director
+ * cannot play on a participant's behalf, and every game opts in by declaring
+ * exactly which targets it accepts. A game that declares nothing is simply
+ * undirectable, which is a valid answer rather than an error in the platform.
+ */
+export const DIRECTIVE_KINDS = ['content.add', 'content.remove', 'parameter.set', 'control'] as const;
+export type DirectiveKind = (typeof DIRECTIVE_KINDS)[number];
+
+export interface GameDirective {
+  kind: DirectiveKind;
+  /** Game-declared target: a content pool, parameter or control name. */
+  target: string;
+  /** Shape is the game's business; `describeDirectives` documents it. */
+  value?: unknown;
+  /** Operator participant the direction is attributed to. */
+  issuedBy: ParticipantId;
+  /** Free-text rationale, surfaced in the session notice. */
+  reason?: string;
+}
+
+/**
+ * Self-description so an agent can discover what a live game accepts instead
+ * of guessing. `valueSchema` is JSON Schema; `example` is a ready-to-send
+ * value, which in practice is what a model actually copies.
+ */
+export interface DirectiveSpec {
+  kind: DirectiveKind;
+  target: string;
+  description: string;
+  valueSchema?: Record<string, unknown>;
+  example?: unknown;
+}
+
+export interface DirectiveResult {
+  applied: boolean;
+  /** Short human-readable account of what changed, for the session notice. */
+  summary?: string;
+}
+
+export const DIRECTIVE_TARGET_MAX = 64;
+export const DIRECTIVE_VALUE_BYTES_MAX = 64 * 1024;
+
+// ---------------------------------------------------------------------------
+// Shared game description tree (ADR-012)
+// ---------------------------------------------------------------------------
+/**
+ * One tree shape every game answers in, so a model learns the platform once
+ * instead of learning sixty games.
+ *
+ * The section split follows VGDL (Schaul 2013; PyVGDL 2.0), whose durable
+ * idea is that a fixed small set of sections makes any game machine-readable:
+ * SpriteSet / InteractionSet / TerminationSet / LevelMapping. Those names
+ * assume a sprite grid, so the sections are retargeted here for authoritative
+ * multiplayer: entities, rules, termination and phases, plus the action
+ * vocabulary VGDL leaves implicit in its avatar types.
+ *
+ * The tree is descriptive, never executable. Nothing here validates an
+ * action; `validateAction` remains the only authority, and a description that
+ * drifts from the rules is a documentation bug rather than an exploit.
+ */
+export const DESCRIPTION_VERSION = '0.1.0';
+
+/** A noun in game state: player, team, card, track, clue, scene. */
+export interface EntityDescription {
+  name: string;
+  description: string;
+  /** Dotted path into the snapshot where it lives, e.g. "players[].points". */
+  statePath?: string;
+  /** Attributes worth reading before deciding a move. */
+  attributes?: { name: string; description: string }[];
+}
+
+/** One action a participant may submit, with everything needed to send it. */
+export interface ActionDescription {
+  type: string;
+  description: string;
+  /** Who may send it: any role named here, plus the host unless excluded. */
+  roles?: ParticipantRole[];
+  /** JSON Schema for `GameAction.payload`. */
+  payloadSchema?: Record<string, unknown>;
+  /** A ready-to-send payload; in practice this is what a model copies. */
+  example?: unknown;
+  /** Phases in which it is legal; omitted means any phase. */
+  phases?: string[];
+  /** Plain-language preconditions the schema cannot express. */
+  preconditions?: string[];
+}
+
+/** VGDL InteractionSet: a consequence the runtime applies on its own. */
+export interface RuleDescription {
+  /** The triggering situation, e.g. "a guess matches the prompt". */
+  when: string;
+  /** What the runtime then does, e.g. "actor and guesser each score 1". */
+  then: string;
+}
+
+/** VGDL LevelMapping, retargeted: the legal-move regimes of a session. */
+export interface PhaseDescription {
+  name: string;
+  description: string;
+  /** Action types available here; cross-check against `actions`. */
+  actions?: string[];
+  /** What moves the game out of this phase. */
+  transitions?: { to: string; when: string }[];
+}
+
+/** VGDL TerminationSet: how a round or session ends and who wins. */
+export interface TerminationDescription {
+  when: string;
+  outcome: string;
+}
+
+export interface GameDescription {
+  descriptionVersion: string;
+  gameId: string;
+  title: string;
+  /** One sentence on what a player is trying to do. */
+  objective: string;
+  players: { min: number; max: number };
+  /** Roles an agent may hold, mirroring manifest capabilities.agentRoles. */
+  agentRoles: string[];
+  entities: EntityDescription[];
+  actions: ActionDescription[];
+  rules: RuleDescription[];
+  phases: PhaseDescription[];
+  termination: TerminationDescription[];
+  /** How to read the snapshot: the fields that actually drive decisions. */
+  stateGuide?: { field: string; meaning: string }[];
+  /** Live-direction targets, filled in from `describeDirectives`. */
+  directives?: DirectiveSpec[];
+  /**
+   * How much of this tree the game authored. A model should weigh a
+   * `derived` description as a hint and a `declared` one as documentation.
+   */
+  completeness: 'declared' | 'partial' | 'derived';
+  /** Set when sections were inferred rather than authored. */
+  notes?: string[];
+}
+
 export interface GameRuntime<S = unknown> {
   create(init: { sessionId: SessionId; gameInstanceId: GameInstanceId; seed: string }): Promise<S>;
   validateAction(a: GameAction, c: ActionContext, s: Readonly<S>): Promise<void>;
@@ -211,6 +359,23 @@ export interface GameRuntime<S = unknown> {
   snapshotForPlayer?(s: Readonly<S>, actor: ActionContext): Promise<unknown>;
   restore(s: unknown): Promise<S>;
   advanceTime?(s: Readonly<S>): Promise<S | undefined>;
+  /**
+   * The shared description tree (ADR-012). State is passed so a game may
+   * report the phase it is actually in, but the tree must stay valid for the
+   * whole session: it describes rules, not the current position.
+   */
+  describe?(s: Readonly<S>): Promise<Omit<GameDescription, 'descriptionVersion' | 'gameId' | 'completeness'>>;
+  /**
+   * Action types this actor may legally submit from the current position
+   * (GVGAI's `getAvailableActions`). Optional: when absent the platform
+   * falls back to the phase-filtered list in the description tree, which is
+   * a weaker answer because it cannot see per-seat state.
+   */
+  legalActions?(s: Readonly<S>, actor: ActionContext): Promise<string[]>;
+  /** Directive targets this game accepts right now; may depend on state. */
+  describeDirectives?(s: Readonly<S>): Promise<DirectiveSpec[]>;
+  /** Applies one directive. Throw RuntimeActionError to refuse it. */
+  applyDirective?(d: GameDirective, s: Readonly<S>): Promise<{ state: S; summary?: string }>;
   shutdown(): Promise<void>;
 }
 
@@ -235,6 +400,9 @@ export const RUNTIME_ERROR_CODES = {
   gameNotRunning: 'game_not_running',
   instanceMismatch: 'instance_mismatch',
   internal: 'internal_error',
+  directiveUnsupported: 'directive_unsupported',
+  unknownDirectiveTarget: 'unknown_directive_target',
+  directiveRejected: 'directive_rejected',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -409,6 +577,10 @@ export const MCP_TOOLS = [
   { name: 'play_game_list', scope: 'game.catalog.read' },
   { name: 'play_game_get_capabilities', scope: 'game.rules.read' },
   { name: 'play_game_get_state', scope: 'game.state.read' },
+  // Shared description tree and forward model (ADR-012).
+  { name: 'play_game_describe', scope: 'game.rules.read' },
+  { name: 'play_game_legal_actions', scope: 'game.rules.read' },
+  { name: 'play_game_simulate_action', scope: 'game.state.read' },
   { name: 'play_game_submit_action', scope: 'game.action.submit' },
   { name: 'play_agent_send_message', scope: 'session.message.send' },
   { name: 'play_orchestrator_propose_event', scope: 'game.event.propose' },
@@ -423,6 +595,13 @@ export const MCP_TOOLS = [
   { name: 'play_admin_kick_participant', scope: 'game.admin' },
   { name: 'play_dm_broadcast', scope: 'game.dm.broadcast' },
   { name: 'play_dm_set_phase', scope: 'game.dm.phase' },
+  // Live direction (ADR-011): mid-game content, parameters and pacing.
+  { name: 'play_director_describe', scope: 'game.direct' },
+  { name: 'play_director_apply', scope: 'game.direct' },
+  // Agentic seating: a director seats model-driven players in a live session.
+  { name: 'play_agent_add_player', scope: 'game.agents.manage' },
+  { name: 'play_agent_list', scope: 'game.agents.manage' },
+  { name: 'play_agent_act', scope: 'game.agents.manage' },
 ] as const;
 export type McpToolName = (typeof MCP_TOOLS)[number]['name'];
 
@@ -437,4 +616,13 @@ export const SCOPE_BY_ROLE: Record<ParticipantRole, ReadonlySet<string>> = {
  * credential (GATEWAY/game-registration token), never to session participants.
  * Agents DM games they host; the platform never grants admin to players.
  */
-export const OPERATOR_SCOPES: ReadonlySet<string> = new Set(['game.admin', 'game.dm.broadcast', 'game.dm.phase']);
+export const OPERATOR_SCOPES: ReadonlySet<string> = new Set([
+  'game.admin',
+  'game.dm.broadcast',
+  'game.dm.phase',
+  // Direction and agent seating change live sessions, so they stay operator
+  // -only for the same reason kicking does: a seated player must never be
+  // able to retune the game they are losing.
+  'game.direct',
+  'game.agents.manage',
+]);

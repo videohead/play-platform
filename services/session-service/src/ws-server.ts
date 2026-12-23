@@ -81,12 +81,23 @@ export function attachWsServer(server: Server, deps: WsServerDeps): WsServerHand
 
     ws.on('close', () => {
       allSockets.delete(ws);
-      if (sessionId && participant) deps.ephemeral.unregisterConnection(sessionId, participant!.participantId);
+      if (sessionId && participant) {
+        deps.ephemeral.unregisterConnection(sessionId, participant.participantId);
+        deps.manager.schedulePublicDisconnect(sessionId, participant.participantId);
+      }
     });
 
     async function route(env: Envelope, send: (e: Envelope) => void): Promise<void> {
       const { manager } = deps;
       const sid = env.sessionId;
+
+      if (participant && env.type !== 'session.join' && env.type !== 'session.resume') {
+        const current = await deps.getParticipant(sid, participant.participantId);
+        if (!current || current.sessionId !== sid || await deps.ephemeral.isTokenRevoked(current.tokenHash)) {
+          throw new ManagerError(SE.unauthorized, 'Participant is no longer in this session.', false);
+        }
+        participant = current;
+      }
 
       switch (env.type) {
         case 'session.join': {

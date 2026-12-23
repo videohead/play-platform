@@ -1,0 +1,27 @@
+{
+  "repository": "https://github.com/kggalvin/gamebrain",
+  "revision": "d55b9d29da897bc34c00c876cd821a843a0bb9a5",
+  "modules": [
+    "playtest/green-wear-hair.js",
+    "sherlock-hums/wire-art.js",
+    "sherlock-hums/cinema-stage.js",
+    "sherlock-hums/choir.js",
+    "playtest/green-wear-photos.js",
+    "sherlock-hums/comedy-sets.js",
+    "sherlock-hums/portraits/people.js",
+    "sherlock-hums/atelier.js",
+    "sherlock-hums/portraits/panorama.js",
+    "sherlock-hums/scenes.mjs",
+    "sherlock-hums/parlour.js",
+    "sherlock-hums/portraits/wireframe.js",
+    "sherlock-hums/overture.mjs",
+    "sherlock-hums/salon.js",
+    "sherlock-hums/nest.js",
+    "sherlock-hums/overture-scene.js",
+    "sherlock-hums/room-objects.js",
+    "sherlock-hums/ant-trail.mjs",
+    "sherlock-hums/overture-plates.js",
+    "sherlock-hums/ant-body.js"
+  ],
+  "adaptation": "Photo URL rebased to the local stage module; no upstream transport imported."
+}

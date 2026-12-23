@@ -7,7 +7,7 @@
  * Without SESSION_SERVICE_URL the gateway keeps its standalone read-only
  * bridge; this module is what turns declared tools into working ones.
  */
-import type { Envelope, GameSnapshot } from '@play-platform/contracts';
+import type { DirectiveSpec, Envelope, GameDescription, GameDirective, GameSnapshot } from '@play-platform/contracts';
 import type { BridgeParticipant, PlatformBridge } from './tools.js';
 
 const JOIN_TIMEOUT_MS = 10_000;
@@ -43,6 +43,8 @@ function wsUrl(baseUrl: string): string {
  */
 export class SessionServiceBridge implements PlatformBridge {
   private connections = new Map<string, AgentConnection>();
+  /** Director-seated agents, keyed by participant id rather than session. */
+  private agents = new Map<string, AgentConnection>();
   private readonly fetchImpl: typeof fetch;
   private readonly WebSocketImpl: typeof WebSocket;
 
@@ -106,11 +108,24 @@ export class SessionServiceBridge implements PlatformBridge {
     };
   }
 
-  /** Opens the participant socket and resolves once the session accepts it. */
-  private connect(sessionId: string, participantId: string, participantToken: string, gameInstanceId: string): Promise<void> {
+  /**
+   * Opens the participant socket and resolves once the session accepts it.
+   *
+   * `registry`/`key` decide where the live connection is filed: the calling
+   * token's own seat is keyed by session, while seated agents are keyed by
+   * their participant id so one session can run several of them at once.
+   */
+  private connect(
+    sessionId: string,
+    participantId: string,
+    participantToken: string,
+    gameInstanceId: string,
+    registry: Map<string, AgentConnection> = this.connections,
+    key: string = sessionId,
+  ): Promise<void> {
     const socket = new this.WebSocketImpl(wsUrl(this.options.baseUrl));
     const connection: AgentConnection = { socket, participantId, gameInstanceId, pending: new Map() };
-    this.connections.set(sessionId, connection);
+    registry.set(key, connection);
 
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('session.join timed out')), JOIN_TIMEOUT_MS);
@@ -144,7 +159,7 @@ export class SessionServiceBridge implements PlatformBridge {
         if (!joined) { clearTimeout(timer); reject(new Error('session socket failed')); }
       });
       socket.addEventListener('close', () => {
-        if (this.connections.get(sessionId) === connection) this.connections.delete(sessionId);
+        if (registry.get(key) === connection) registry.delete(key);
       });
       socket.addEventListener('open', () => {
         const join: Envelope = {
@@ -215,7 +230,18 @@ export class SessionServiceBridge implements PlatformBridge {
     payload: unknown;
     expectedRevision?: number;
   }): Promise<{ status: 'accepted' | 'rejected'; revision?: number; error?: { code: string; message: string; retryable: boolean } }> {
-    const connection = this.require(input.sessionId);
+    return SessionServiceBridge.sendAction(this.require(input.sessionId), input);
+  }
+
+  /**
+   * Sends one action over a specific participant's socket and awaits its
+   * receipt. Identity rides on the socket, so the session attributes the
+   * action to whichever seat owns `connection` and never to the caller.
+   */
+  private static async sendAction(
+    connection: AgentConnection,
+    input: { sessionId: string; actionId: string; actionType: string; payload: unknown; gameInstanceId?: string; expectedRevision?: number },
+  ): Promise<{ status: 'accepted' | 'rejected'; revision?: number; error?: { code: string; message: string; retryable: boolean } }> {
     const envelope: Envelope = {
       protocol: 'play.session',
       protocolVersion: '0.1.0',
@@ -346,9 +372,126 @@ export class SessionServiceBridge implements PlatformBridge {
     return { set: true };
   }
 
+  // --- description tree and forward model (ADR-012) ---------------------------
+
+  /**
+   * The caller's own seat is used when it has joined, so the tree reports
+   * legal actions for that seat; otherwise the session answers generically.
+   */
+  async describeGame(sessionId: string, participant: BridgeParticipant): Promise<GameDescription> {
+    const seat = this.connections.get(sessionId)?.participantId ?? (participant.sessionId === sessionId ? participant.participantId : undefined);
+    const query = seat ? `?participantId=${encodeURIComponent(seat)}` : '';
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(sessionId)}/describe${query}`);
+    if (status !== 200) throw new Error(SessionServiceBridge.problem(body, `description failed with status ${status}`));
+    return body as GameDescription;
+  }
+
+  async legalActions(sessionId: string, participantId: string): Promise<{ reported: boolean; actions?: string[]; note?: string }> {
+    const seat = this.agents.get(participantId)?.participantId ?? this.connections.get(sessionId)?.participantId ?? participantId;
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(sessionId)}/legal-actions?participantId=${encodeURIComponent(seat)}`);
+    if (status !== 200) {
+      return { reported: false, note: SessionServiceBridge.problem(body, `legal actions failed with status ${status}`) };
+    }
+    return body as { reported: boolean; actions?: string[]; note?: string };
+  }
+
+  async simulateAction(input: { sessionId: string; participantId: string; actionType: string; payload: unknown }): Promise<unknown> {
+    // Simulation needs a real seat: scopes and per-player visibility are what
+    // make the answer meaningful, so fall back to the caller's own socket.
+    const seat = this.agents.get(input.participantId)?.participantId ?? this.connections.get(input.sessionId)?.participantId ?? input.participantId;
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(input.sessionId)}/simulate`, {
+      method: 'POST',
+      body: JSON.stringify({ participantId: seat, actionType: input.actionType, payload: input.payload }),
+    });
+    if (status !== 200) throw new Error(SessionServiceBridge.problem(body, `simulation failed with status ${status}`));
+    return body;
+  }
+
+  // --- live direction (ADR-011) ----------------------------------------------
+
+  async describeDirectives(sessionId: string): Promise<{ gameId: string; gameInstanceId: string; directives: DirectiveSpec[] }> {
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(sessionId)}/directives`);
+    if (status !== 200) throw new Error(SessionServiceBridge.problem(body, `directive discovery failed with status ${status}`));
+    return body as { gameId: string; gameInstanceId: string; directives: DirectiveSpec[] };
+  }
+
+  async applyDirective(
+    sessionId: string,
+    participant: BridgeParticipant,
+    directive: Omit<GameDirective, 'issuedBy'>,
+  ): Promise<{ applied: boolean; revision?: number; summary?: string; error?: { code: string; message: string } }> {
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(sessionId)}/directive`, {
+      method: 'POST',
+      body: JSON.stringify({ ...directive, issuedBy: participant.participantId }),
+    });
+    if (status !== 200) {
+      const record = (body ?? {}) as { error?: string; message?: string };
+      return {
+        applied: false,
+        error: { code: record.error ?? 'directive_rejected', message: record.message ?? SessionServiceBridge.problem(body, `directive failed with status ${status}`) },
+      };
+    }
+    return body as { applied: boolean; revision?: number; summary?: string };
+  }
+
+  // --- agentic seating --------------------------------------------------------
+
+  /**
+   * Seats an agent and opens its own participant socket, so the gateway can
+   * act for it later. The socket is what makes the seat usable: without it
+   * the agent would appear in the roster but could never move.
+   */
+  async addAgentPlayer(
+    sessionId: string,
+    input: { role: 'player' | 'observer'; persona?: { displayName: string; icon: string } },
+  ): Promise<{ participantId: string; role: string; error?: string }> {
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(sessionId)}/agents`, {
+      method: 'POST',
+      body: JSON.stringify({ role: input.role, ...(input.persona ? { persona: input.persona } : {}) }),
+    });
+    if (status !== 201) {
+      return { participantId: '', role: input.role, error: SessionServiceBridge.problem(body, `agent seating failed with status ${status}`) };
+    }
+    const seated = body as { participantId: string; role: string; token: string };
+    const session = await this.getSession(sessionId);
+    if (!session) return { participantId: seated.participantId, role: seated.role, error: 'session disappeared during seating' };
+    try {
+      await this.connect(sessionId, seated.participantId, seated.token, session.gameInstanceId, this.agents, seated.participantId);
+    } catch (err) {
+      return { participantId: seated.participantId, role: seated.role, error: err instanceof Error ? err.message : 'agent socket failed' };
+    }
+    return { participantId: seated.participantId, role: seated.role };
+  }
+
+  async listAgents(sessionId: string): Promise<{ participantId: string; role: string; persona?: unknown }[]> {
+    const { status, body } = await this.request(`/api/admin/session/${encodeURIComponent(sessionId)}/agents`);
+    if (status !== 200) return [];
+    return (body as { agents?: { participantId: string; role: string; persona?: unknown }[] }).agents ?? [];
+  }
+
+  async submitAgentAction(input: {
+    sessionId: string;
+    agentId: string;
+    actionId: string;
+    actionType: string;
+    payload: unknown;
+    expectedRevision?: number;
+  }): Promise<{ status: 'accepted' | 'rejected'; revision?: number; error?: { code: string; message: string; retryable: boolean } }> {
+    const connection = this.agents.get(input.agentId);
+    if (!connection) {
+      return {
+        status: 'rejected',
+        error: { code: 'unknown_agent', message: 'No seated agent with that id. Seat one with play_agent_add_player first.', retryable: false },
+      };
+    }
+    return SessionServiceBridge.sendAction(connection, input);
+  }
+
   /** Closes every agent socket; used on gateway shutdown. */
   closeAll(): void {
     for (const connection of this.connections.values()) connection.socket.close();
     this.connections.clear();
+    for (const connection of this.agents.values()) connection.socket.close();
+    this.agents.clear();
   }
 }

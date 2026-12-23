@@ -7,7 +7,7 @@
   "description": "Share a pen and guide it through gold rings as the controls swap.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-caf520ef2b04e19bbffca5db326112097890ac6092903c9af413e0ecc8d01da5"
+    "integrity": "sha256-1ad8caccc6abf8fadd116b547ef2b36c127523cfcaf3f9ab425cab84b9b348bf"
   },
   "server": {
     "moduleId": "org.little-games.split-nib-runtime",

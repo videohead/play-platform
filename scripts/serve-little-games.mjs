@@ -4,6 +4,7 @@ import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const publicRoot = resolve(root, 'apps/browser-shell/public');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.wasm': 'application/wasm',
@@ -14,15 +15,15 @@ export function createGamePreview() {
     try {
       const url = new URL(request.url, 'http://localhost');
       const pathname = decodeURIComponent(url.pathname);
-      if (!pathname.startsWith('/games/') && !pathname.startsWith('/vendor/gamebrain/')) {
+      if (!pathname.startsWith('/green-screen/')) {
         response.writeHead(404); response.end(); return;
       }
-      let filename = resolve(root, '.' + pathname);
-      const allowed = [resolve(root, 'games') + sep, resolve(root, 'vendor/gamebrain') + sep];
-      if (!allowed.some(prefix => filename.startsWith(prefix))) throw new Error('Outside preview');
+      let filename = resolve(publicRoot, '.' + pathname);
+      const allowed = publicRoot + sep;
+      if (!filename.startsWith(allowed)) throw new Error('Outside preview');
       if ((await stat(filename)).isDirectory()) filename = resolve(filename, 'index.html');
       filename = await realpath(filename);
-      if (!allowed.some(prefix => filename.startsWith(prefix))) throw new Error('Outside preview');
+      if (!filename.startsWith(allowed)) throw new Error('Outside preview');
       const contents = await readFile(filename);
       response.writeHead(200, { 'content-type': types[extname(filename)] ?? 'application/octet-stream',
         'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
@@ -33,6 +34,6 @@ export function createGamePreview() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   createGamePreview().listen(Number(process.env.PORT ?? 18943), '0.0.0.0', () => {
-    console.log('Standalone games preview ready on port ' + (process.env.PORT ?? 18943));
+    console.log('Canonical game assets ready on port ' + (process.env.PORT ?? 18943));
   });
 }

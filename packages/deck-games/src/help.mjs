@@ -101,7 +101,7 @@ const guides = {
 
 export const DECK_HELP = Object.fromEntries(Object.entries(guides).map(([slug, help]) => [slug, {
   goal: help.goal,
-  steps: ['Each player presses Join table. Share the platform session invite so everyone enters the same room.', 'The host presses Start round after players have joined. With one human at the table, choose one to seven solo computer players.', ...help.steps],
-  controls: [...help.controls, 'On the focused canvas, arrow keys move your pointer; hold Shift for smaller moves. Space or Enter taps at that position.', 'Only the host can press New round; it restarts play and resets that round\'s progress.'],
+  steps: ['Each player presses Take a Seat at the top of the game. Share the platform session invite so everyone enters the same room.', 'The host presses Start Game after players have joined. With one human at the table, choose one to seven solo computer players.', ...help.steps],
+  controls: [...help.controls, 'On the focused canvas, arrow keys move your pointer; hold Shift for smaller moves. Space or Enter taps at that position.', 'Only the host can press New Round; it restarts play and resets that round\'s progress.'],
   tips: [...help.tips, 'Camera and microphone are optional. Use the session camera and microphone controls for LiveKit video and voice; camera movement does not steer these games.', 'If you join after a round starts, you enter the next round. Observers cannot act; private boards are hidden from them.', ...(['dead-air', 'turnstile', 'future-post', 'palinode', 'ratchet-choir', 'bellows', 'afterimage', 'silence-auction'].includes(slug) ? ['Tones on enables local game sounds; Tones off silences them without muting session voices.'] : [])],
 }]));

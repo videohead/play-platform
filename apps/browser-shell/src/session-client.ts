@@ -98,6 +98,16 @@ export class SessionClient {
     return this.sessionId;
   }
 
+  async conversation(request: unknown, signal?: AbortSignal): Promise<string> {
+    const response = await fetch(`${new URL(this.wsUrl).pathname.replace(/\/ws$/, '')}/v1/graphogram`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${this.participantToken ?? ''}` },
+      body: JSON.stringify({ sessionId: this.sessionId, gameInstanceId: this.gameInstanceId, request }), signal,
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error ?? 'Character unavailable');
+    return body.reply;
+  }
+
   private handleFrame(raw: string): void {
     let parsed: unknown;
     try {

@@ -119,10 +119,11 @@ services:
     restart: unless-stopped
     environment:
       TURN_STATIC_AUTH_SECRET: ${TURN_STATIC_AUTH_SECRET:?set in .env}
+      TURN_EXTERNAL_HOST: ${TURN_EXTERNAL_HOST:-play-platform.videohead.duckdns.org}
     ports:
       - "3478:3478/udp"
       - "3478:3478/tcp"
-      - "49152-49999:49152-49999/udp"
+      - "49152-49790:49152-49790/udp"
 networks:
   ai-mesh:
     external: true

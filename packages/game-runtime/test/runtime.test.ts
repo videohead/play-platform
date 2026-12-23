@@ -139,3 +139,91 @@ test('RuntimeActionError shape is used by validators', () => {
   assert.ok(err instanceof Error);
   assert.equal(err.code, E.invalidPayload);
 });
+
+// --- forward model (ADR-012) ------------------------------------------------
+
+test('simulate reports a legal action without changing state or revision', async () => {
+  const rt = await makeRuntime();
+  await rt.submit(INSTANCE, ctx(), move('act_1'));
+  const before = await rt.snapshotFor(INSTANCE);
+
+  const sim = await rt.simulate(INSTANCE, ctx(), move('act_sim', 3, 4));
+  assert.equal(sim.legal, true);
+  assert.equal(sim.fromRevision, 1);
+  assert.equal(sim.wouldBeRevision, 2);
+  // The projection shows the move applied...
+  assert.deepEqual((sim.projectedState as { players: Record<string, { x: number; y: number }> }).players['par_1'], { x: 4, y: 4 });
+
+  // ...while the live instance is untouched.
+  const after = await rt.snapshotFor(INSTANCE);
+  assert.equal(after?.revision, 1);
+  assert.deepEqual(after?.state, before?.state);
+});
+
+test('simulate reports an illegal action with its rejection reason', async () => {
+  const rt = await makeRuntime();
+  const sim = await rt.simulate(INSTANCE, ctx(), { actionId: 'act_bad', type: 'move', payload: { dx: 'far', dy: 0 } });
+  assert.equal(sim.legal, false);
+  assert.equal(sim.error?.code, E.invalidPayload);
+  assert.equal((await rt.snapshotFor(INSTANCE))?.revision, 0);
+});
+
+test('simulation never consumes an actionId: the same id still applies afterwards', async () => {
+  const rt = await makeRuntime();
+  await rt.simulate(INSTANCE, ctx(), move('act_shared'));
+  const res = await rt.submit(INSTANCE, ctx(), move('act_shared'));
+  assert.equal(res.receipt.status, 'accepted');
+  assert.equal(res.receipt.revision, 1);
+});
+
+test('simulate refuses a cross-session actor', async () => {
+  const rt = await makeRuntime();
+  const sim = await rt.simulate(INSTANCE, ctx({ sessionId: 'ses_other' }), move('act_x'));
+  assert.equal(sim.legal, false);
+  assert.equal(sim.error?.code, E.crossSession);
+});
+
+// --- live direction (ADR-011) -----------------------------------------------
+
+test('a game without applyDirective reports directives as unsupported', async () => {
+  const rt = await makeRuntime();
+  const outcome = await rt.applyDirective(INSTANCE, { kind: 'content.add', target: 'anything', issuedBy: 'par_host' });
+  assert.equal(outcome.applied, false);
+  assert.equal(outcome.error?.code, E.directiveUnsupported);
+  assert.deepEqual(await rt.describeDirectives(INSTANCE), []);
+});
+
+test('an applied directive advances the revision like an action', async () => {
+  // A minimal directable runtime: enough to prove the queue and revision
+  // behaviour without depending on a shipped game's rules.
+  const rt = new AuthoritativeRuntime<{ pool: string[] }>({
+    async create() { return { pool: [] }; },
+    async validateAction() {},
+    async applyAction(_a, _c, s) { return structuredClone(s) as { pool: string[] }; },
+    async snapshot(s) { return { pool: [...s.pool] }; },
+    async restore(s) { return s as { pool: string[] }; },
+    async describeDirectives() { return [{ kind: 'content.add' as const, target: 'pool', description: 'Add items.' }]; },
+    async applyDirective(d, s) {
+      if (d.target !== 'pool') throw new RuntimeActionError(E.unknownDirectiveTarget, 'no such target', false);
+      const next = { pool: [...s.pool, ...(d.value as string[])] };
+      return { state: next, summary: `Added ${(d.value as string[]).length} item(s).` };
+    },
+    async shutdown() {},
+  });
+  await rt.createInstance({ sessionId: SESSION, gameInstanceId: INSTANCE, seed: 's' });
+
+  const specs = await rt.describeDirectives(INSTANCE);
+  assert.equal(specs[0]?.target, 'pool');
+
+  const ok = await rt.applyDirective(INSTANCE, { kind: 'content.add', target: 'pool', value: ['a', 'b'], issuedBy: 'par_host' });
+  assert.equal(ok.applied, true);
+  assert.equal(ok.revision, 1);
+  assert.equal(ok.summary, 'Added 2 item(s).');
+  assert.deepEqual((await rt.snapshotFor(INSTANCE))?.state, { pool: ['a', 'b'] });
+
+  const refused = await rt.applyDirective(INSTANCE, { kind: 'content.add', target: 'nope', issuedBy: 'par_host' });
+  assert.equal(refused.applied, false);
+  assert.equal(refused.error?.code, E.unknownDirectiveTarget);
+  // A refused directive must not advance the revision.
+  assert.equal((await rt.snapshotFor(INSTANCE))?.revision, 1);
+});

@@ -12,5 +12,5 @@ static-auth-secret=__TURN_STATIC_AUTH_SECRET__
 no-cli
 no-multicast-peers
 min-port=49152
-max-port=49999
+max-port=49790
 verbose

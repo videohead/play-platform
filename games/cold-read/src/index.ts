@@ -8,9 +8,10 @@ export interface Reading {
   actor?: string; text?: string; direction?: string; sound?: string;
   roles: Array<{ id: string; name: string }>; choices?: string[] | null;
   credit: string; source?: string; set: string; note: string; window?: string | null;
+  hair?: Record<string, string>;
 }
 export interface ColdReadState {
-  players: Array<{ id: string; gone?: boolean }>;
+  players: Array<{ id: string; gone?: boolean; bot?: boolean; name?: string }>;
   round: number; phase: string; current?: string; paused: boolean;
   take?: { index: number; finished: boolean; script: number; [key: string]: unknown };
 }
@@ -31,9 +32,19 @@ export const coldReadRuntime: GameRuntime<ColdReadState> = {
   async validateAction(action, actor, state) {
     if (!actor.grantedScopes.has('game.action.submit')) throw new RuntimeActionError(E.missingScope, 'Player access required.', false);
     const seated = state.players.some(player => player.id === actor.actorId);
+    if (action.type === 'standin') {
+      if (!seated || !actor.grantedScopes.has('session.game.switch')) throw new RuntimeActionError(E.missingScope, 'Only the seated host manages stand-ins.', false);
+      if (state.phase === 'rolling') invalid('Change the cast between takes.');
+      const payload = action.payload as { remove?: unknown } | undefined;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) invalid('Invalid stand-in command.');
+      if (payload.remove !== undefined) {
+        if (!state.players.some(player => player.id === payload.remove && player.bot)) invalid('Choose a stand-in.');
+      } else if (state.players.length >= 8) invalid('Maximum eight cast members.');
+      return;
+    }
     if (action.type === 'ready') { if (!seated && (state.players.length >= 8 || state.phase === 'rolling')) invalid('Join the cast between takes; maximum eight.'); return; }
     if (action.type === 'leave') { if (!seated) invalid('Not in the cast.'); return; }
-    if (!['start', 'direct', 'line'].includes(action.type)) throw new RuntimeActionError(E.unknownActionType, 'Unknown reading action.', false);
+    if (!['start', 'direct', 'line', 'hair'].includes(action.type)) throw new RuntimeActionError(E.unknownActionType, 'Unknown reading action.', false);
     if (!seated) invalid('Join the cast first.');
     if (action.type === 'start') {
       if (!actor.grantedScopes.has('session.game.switch')) throw new RuntimeActionError(E.missingScope, 'Only the platform host directs.', false);
@@ -47,18 +58,27 @@ export const coldReadRuntime: GameRuntime<ColdReadState> = {
       if (!actor.grantedScopes.has('session.game.switch')) throw new RuntimeActionError(E.missingScope, 'Only the platform host directs.', false);
       if (!['select', 'rotate', 'next', 'back', 'reset', 'shot', 'bulletin'].includes(String(payload.action))) invalid('Unknown director command.');
     }
-    try { cinema.command(structuredClone(state), { id: actor.actorId }, { ...payload, op: action.type === 'direct' ? 'cut' : 'submit' }, Date.now()); }
+    try { cinema.command(structuredClone(state), { id: actor.actorId }, { ...payload, op: action.type === 'direct' ? 'cut' : action.type === 'hair' ? 'hair' : 'submit' }, Date.now()); }
     catch (error) { invalid(error instanceof Error ? error.message : 'Invalid reading command'); }
   },
   async applyAction(action, actor, state) {
     const next: ColdReadState = structuredClone(state);
-    if (action.type === 'ready') {
+    if (action.type === 'standin') {
+      const remove = (action.payload as { remove?: string }).remove;
+      if (remove) next.players = next.players.filter(player => player.id !== remove);
+      else {
+        let number = 1;
+        while (next.players.some(player => player.id === `cold-read:standin:${number}`)) number++;
+        next.players.push({ id: `cold-read:standin:${number}`, bot: true, name: `Stand-in ${number}` });
+      }
+      next.phase = 'lobby'; delete next.take; delete next.current;
+    } else if (action.type === 'ready') {
       if (!next.players.some(player => player.id === actor.actorId)) next.players.push({ id: actor.actorId });
     } else if (action.type === 'leave') {
       next.players = next.players.filter(player => player.id !== actor.actorId);
       next.phase = 'lobby'; delete next.take; delete next.current;
     } else if (action.type === 'start') cinema.begin(next, Date.now());
-    else cinema.command(next, { id: actor.actorId }, { ...(action.payload as object), op: action.type === 'direct' ? 'cut' : 'submit' }, Date.now());
+    else cinema.command(next, { id: actor.actorId }, { ...(action.payload as object), op: action.type === 'direct' ? 'cut' : action.type === 'hair' ? 'hair' : 'submit' }, Date.now());
     return next;
   },
   async snapshot(state): Promise<ColdReadView> {

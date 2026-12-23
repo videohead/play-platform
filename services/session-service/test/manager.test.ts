@@ -24,6 +24,96 @@ function makeManager() {
   return { manager, durable, ephemeral };
 }
 
+test('public lobby serializes arrivals, resumes seats, transfers host and resets empty rooms', async context => {
+  const { manager, durable } = makeManager();
+  context.after(() => manager.shutdown());
+  const privateRoom = await manager.createSession();
+  const gameId = 'org.play.movement';
+  const arrivals = await Promise.all(Array.from({ length: 8 }, () => manager.joinPublicRoom(gameId)));
+  assert.equal(new Set(arrivals.map(arrival => arrival.sessionId)).size, 1);
+  assert.equal(arrivals.filter(arrival => arrival.role === 'host').length, 1);
+  const host = arrivals[0]!;
+  assert.notEqual(host.sessionId, privateRoom.session.sessionId);
+  assert.equal((await manager.listPublicRooms()).find(room => room.gameId === gameId)?.players, 8);
+  assert.ok(!(await manager.listPublicRooms()).some(room => 'token' in room || 'sessionId' in room));
+  await assert.rejects(manager.joinPublicRoom(gameId), error => error instanceof ManagerError && error.code === SE.switchNotAllowed);
+  const resumed = await manager.joinPublicRoom(gameId, { token: host.token });
+  assert.equal(resumed.participantId, host.participantId);
+  await assert.rejects(manager.requestSwitch(host.sessionId, (await durable.getParticipant(host.participantId))!, 'org.play.movement.alt'));
+  await manager.leavePublicRoom(host.sessionId, host.participantId);
+  assert.equal((await durable.getParticipant(arrivals[1]!.participantId))?.role, 'host');
+  assert.equal(await manager.authenticate(host.sessionId, host.token), undefined);
+  const replacement = await manager.joinPublicRoom(gameId);
+  assert.equal(replacement.sessionId, host.sessionId);
+  assert.equal(replacement.role, 'player');
+  for (const arrival of [...arrivals.slice(1), replacement]) await manager.leavePublicRoom(arrival.sessionId, arrival.participantId);
+  assert.equal((await manager.listPublicRooms()).find(room => room.gameId === gameId)?.players, 0);
+  const restarted = await manager.joinPublicRoom(gameId);
+  assert.notEqual(restarted.sessionId, host.sessionId);
+  assert.equal(restarted.role, 'host');
+  assert.ok(await durable.getSession(privateRoom.session.sessionId), 'Private sessions are untouched');
+});
+
+test('public lobby rejects unknown games and invalid identities without creating rooms', async context => {
+  const { manager, durable } = makeManager();
+  context.after(() => manager.shutdown());
+  await assert.rejects(manager.joinPublicRoom('missing'), error => error instanceof ManagerError && error.code === SE.gameNotFound);
+  await assert.rejects(manager.joinPublicRoom('org.play.movement', { persona: { displayName: '' } }));
+  assert.equal((await durable.listSessions()).length, 0);
+});
+
+test('players can assume host in public and private rooms without replacing the game or media', async context => {
+  const { manager, durable, ephemeral } = makeManager();
+  context.after(() => manager.shutdown());
+  for (const isPublic of [false, true]) {
+    const created = isPublic ? undefined : await manager.createSession('org.little-games.charades');
+    const host = created ? { ...created.host, sessionId: created.session.sessionId }
+      : await manager.joinPublicRoom('org.little-games.charades');
+    const guest = created ? await manager.join(host.sessionId, { inviteToken: created.inviteToken })
+      : await manager.joinPublicRoom('org.little-games.charades');
+    const session = (await durable.getSession(host.sessionId))!;
+    const instanceId = session.gameInstanceId;
+    const mediaRoomId = session.mediaRoomId;
+    const frames: import('@play-platform/contracts').Envelope[] = [];
+    ephemeral.registerConnection(host.sessionId, host.participantId, data => frames.push(JSON.parse(data)));
+    const before = (await durable.getParticipant(host.participantId))!;
+    const after = (await durable.getParticipant(guest.participantId))!;
+    await manager.submitAction(host.sessionId, after, instanceId, { actionId: 'ready', type: 'ready', payload: {} });
+    await manager.assumeHost(host.sessionId, guest.token);
+    assert.equal(session.hostParticipantId, guest.participantId);
+    assert.equal(session.gameInstanceId, instanceId);
+    assert.equal(session.mediaRoomId, mediaRoomId);
+    assert.equal(before.role, 'player');
+    assert.equal(after.role, 'host');
+    assert.ok(frames.some(frame => frame.type === 'session.participants.changed'
+      && frame.payload.participants.some(participant => participant.participantId === guest.participantId && participant.role === 'host')));
+    const rejected = await manager.submitAction(host.sessionId, before, instanceId, { actionId: 'old-host', type: 'deck', payload: { turn: 0, prompts: ['space walk'] } });
+    assert.equal(rejected.receipt.status, 'rejected');
+    const accepted = await manager.submitAction(host.sessionId, after, instanceId, { actionId: 'new-host', type: 'deck', payload: { turn: 0, prompts: ['space walk'] } });
+    assert.equal(accepted.receipt.status, 'accepted');
+    await Promise.all([manager.assumeHost(host.sessionId, host.token), manager.assumeHost(host.sessionId, guest.token)]);
+    assert.equal((await durable.listParticipants(host.sessionId)).filter(participant => participant.role === 'host').length, 1);
+    assert.equal(session.hostParticipantId, guest.participantId);
+    await manager.assumeHost(host.sessionId, guest.token);
+    assert.equal((await durable.listParticipants(host.sessionId)).filter(participant => participant.role === 'host').length, 1);
+  }
+});
+
+test('host takeover rejects outsiders, observers, agents and revoked tokens', async context => {
+  const { manager } = makeManager();
+  context.after(() => manager.shutdown());
+  const room = await manager.createSession();
+  const outsider = await manager.createSession();
+  const observer = await manager.join(room.session.sessionId, { inviteToken: room.inviteToken, requestedRole: 'observer' });
+  const agent = await manager.join(room.session.sessionId, { inviteToken: room.inviteToken, requestedRole: 'player', kind: 'agent' });
+  const departed = await manager.join(room.session.sessionId, { inviteToken: room.inviteToken });
+  await manager.leave(room.session.sessionId, departed.participantId);
+  for (const token of ['invalid', outsider.host.token, observer.token, agent.token, departed.token]) {
+    await assert.rejects(manager.assumeHost(room.session.sessionId, token), error => error instanceof ManagerError && error.code === SE.unauthorized);
+  }
+  await assert.rejects(manager.assumeHost('ses_missing', room.host.token), error => error instanceof ManagerError && error.code === SE.sessionNotFound);
+});
+
 test('private game snapshots target authenticated seats and cannot cross sessions', async context => {
   const { manager, durable, ephemeral } = makeManager();
   context.after(() => manager.shutdown());
@@ -156,8 +246,12 @@ test('media descriptor issues scoped token and ephemeral TURN credentials (BACK-
   assert.ok(turn.username && turn.credential, 'ephemeral TURN creds present');
   // Credential must be HMAC of username with the static auth secret.
   const { createHmac } = await import('node:crypto');
-  const expected = createHmac('sha256', config.turnAuthSecret).update(turn.username).digest('hex');
+  const expected = createHmac('sha1', config.turnAuthSecret).update(turn.username).digest('base64');
   assert.equal(turn.credential, expected);
+  assert.deepEqual(turn.urls, [
+    'turn:turn.test.invalid:3478?transport=udp',
+    'turn:turn.test.invalid:3478?transport=tcp',
+  ]);
 });
 
 test('media room persists across game switch; instance changes (BACK-002)', async () => {

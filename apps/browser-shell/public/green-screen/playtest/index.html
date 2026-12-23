@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Game Deck has games for one to eight people. Choose a game by group size, solo mode, camera or microphone.">
+<title>Game Deck</title>
+<link rel="icon" href="../graphogram/games/gamebrain.svg?v=2">
+<link rel="stylesheet" href="../graphogram/games/games.css?v=2">
+<link rel="stylesheet" href="./settings.css?v=2">
+</head>
+<body>
+<main>
+<header>
+ <h1><img src="../graphogram/games/gamebrain.svg?v=2" width="64" height="56" alt="">Game Deck</h1>
+ <div class="links">
+  <button id="gateway" title="AI settings">AI</button>
+  <a href="./results.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9m7 7V3m7 13v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Results</a>
+  <button id="surprise" aria-label="Surprise me" title="Surprise me" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h3c5 0 8 12 13 12h4l-3-3m3 3-3 3M2 18h3c1.9 0 3.4-1.6 5-3.7M14 9.5C15.4 7.6 17 6 19 6h3l-3-3m3 3-3 3"/></g></svg><span>Surprise me</span></button>
+ </div>
+</header>
+<div id="testBanner" hidden></div>
+<div class="tools" hidden>
+ <div class="filter">
+  <label>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15.5 5a3.5 3.5 0 0 1 0 6.5M18 14q4 1.5 4 6"/></svg>
+   <select id="size" aria-label="Group size">
+    <option value="0">Any group size</option>
+    <option value="1">Solo</option>
+    <option value="2">2 players</option>
+    <option value="3">3 players</option>
+    <option value="4">4 players</option>
+    <option value="5">5 players</option>
+    <option value="6">6 players</option>
+    <option value="7">7 players</option>
+    <option value="8">8 players</option>
+   </select>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </label>
+  <span role="status" id="count"></span>
+ </div>
+ <div class="views" role="group" aria-label="View">
+  <button data-view="table" aria-pressed="true" aria-label="Table" title="Table">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 12h18M10 5v14"/></svg><span>Table</span>
+  </button>
+  <button data-view="gallery" aria-pressed="false" aria-label="Gallery" title="Gallery">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Gallery</span>
+  </button>
+ </div>
+</div>
+<table aria-label="Games" aria-describedby="note">
+ <thead>
+  <tr><th scope="col">Game</th><th scope="col">Players</th><th scope="col">How to play</th><th scope="col">Solo play</th><th scope="col">Camera &amp; mic</th><th scope="col" class="rating">Rate / info</th></tr>
+ </thead>
+ <tbody>
+  <tr class="game" id="graph" data-max="8">
+   <th scope="row"><a href="./graphogram.html"><span class="picture"><img src="../graphogram/games/graph.svg" alt=""></span>Graphogram</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Move around a circle and connect voices across the table.</td>
+   <td class="solo"><a href="./graphogram.html?solo&amp;actor=2">Chat with a character</a></td>
+   <td class="devices">Mic for voice links</td>
+   <td class="rating"><button type="button" data-rate="graph" aria-label="Rate Graphogram" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="hmm" data-max="8">
+   <th scope="row"><a href="./sherlock-hmmms.html"><span class="picture"><img src="../graphogram/games/hmm.svg?v=47b0ecb80a15" alt=""></span>Sherlock Hmmms</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Compare alibis, spot the lie and vote on the killer.</td>
+   <td class="solo">AI suspects</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="hmm" aria-label="Rate Sherlock Hmmms" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="brew" data-max="1">
+   <th scope="row"><a href="./witches-brew.html"><span class="picture"><img src="../graphogram/games/brew.svg" alt=""></span>Witches Brew</a></th>
+   <td class="players">1</td>
+   <td class="play">Stir a cauldron to shape the witch’s singing voice.</td>
+   <td class="solo">Solo instrument</td>
+   <td class="devices">Neither used</td>
+   <td class="rating"><button type="button" data-rate="brew" aria-label="Rate Witches Brew" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="green" data-max="5">
+   <th scope="row"><a href="./green-screen.html"><span class="picture"><img src="./green.svg" alt=""></span>Green Screen</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Step into a shared photo, dress up and pass a prop.</td>
+   <td class="solo">Try 90 sets</td>
+   <td class="devices">Camera for cutout</td>
+   <td class="rating"><button type="button" data-rate="green" aria-label="Rate Green Screen" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="semantic" data-max="5">
+   <th scope="row"><a href="./semantic.html"><span class="picture"><img src="./semantic.svg" alt=""></span>Semantic Systems</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Turn lines of conversation into light and sound.</td>
+   <td class="solo">Try a line</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="semantic" aria-label="Rate Semantic Systems" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="charades" data-max="5">
+   <th scope="row"><a href="./charades.html"><span class="picture"><img src="./charades.svg" alt=""></span>Charades</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Act out a prompt or write your own.</td>
+   <td class="solo">Rehearsal</td>
+   <td class="devices">Camera for mime</td>
+   <td class="rating"><button type="button" data-rate="charades" aria-label="Rate Charades" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="trivia" data-max="5">
+   <th scope="row"><a href="./dunno.html"><span class="picture"><img src="./trivia.svg" alt=""></span>Dunno</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Answer five questions with Alec Tribeck from Neptune.</td>
+   <td class="solo">Timed quiz</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="trivia" aria-label="Rate Dunno" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="improv" data-max="5">
+   <th scope="row"><a href="./improv.html"><span class="picture"><img src="../graphogram/games/improv.svg" alt=""></span>Improv Studio</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Choose a scene, act it out and take the next cue.</td>
+   <td class="solo">Rules and optional AI</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="improv" aria-label="Rate Improv Studio" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="mafia" data-max="5">
+   <th scope="row"><a href="./mafia.html"><span class="picture"><img src="../graphogram/games/mafia.svg" alt=""></span>Mafia</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Find the Mafia by day before they take over at night.</td>
+   <td class="solo">Scripted suspects</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="mafia" aria-label="Rate Mafia" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="shape" data-max="8">
+   <th scope="row"><a href="./shape-tag.html"><span class="picture"><img src="../graphogram/shape-tag/sprint.svg" alt=""></span>Shape Tag</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Match an outline on the beat or challenge friends with your pose.</td>
+   <td class="solo">Beat your score</td>
+   <td class="devices">Camera to score</td>
+   <td class="rating"><button type="button" data-rate="shape" aria-label="Rate Shape Tag" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="film" data-max="8">
+   <th scope="row"><a href="./cold-read.html"><span class="picture"><img src="../sherlock-hums/train.jpg" alt=""></span>Cold Read</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Pick a scene and read your lines as the cues appear.</td>
+   <td class="solo">AI scene partners</td>
+   <td class="devices">Mic for live lines</td>
+   <td class="rating"><button type="button" data-rate="film" aria-label="Rate Cold Read" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="strings" data-max="8">
+   <th scope="row"><a href="./sticky-fingers.html"><span class="picture"><img src="../sherlock-hums/strings.svg" alt=""></span>Sticky Fingers</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Play a circle of strings with up to two hands per player.</td>
+   <td class="solo">Mirror hands</td>
+   <td class="devices">Camera or drag</td>
+   <td class="rating"><button type="button" data-rate="strings" aria-label="Rate Sticky Fingers" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="assemblage" data-max="5">
+   <th scope="row"><a href="./outta-body.html"><span class="picture"><img src="../graphogram/games/assemblage.svg" alt=""></span>outta body</a></th>
+   <td class="players">1–5</td>
+   <td class="play">Build a shared face, steal a pearl or practice improv.</td>
+   <td class="solo"><button id="expand" aria-controls="experiments" aria-expanded="false" hidden>12 experiments<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><noscript>12 experiments</noscript></td>
+   <td class="devices">Camera or manual controls</td>
+   <td class="rating"><button type="button" data-rate="assemblage" aria-label="Rate outta body" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr id="experiments">
+   <td colspan="6">
+    <ol aria-label="Experiments in outta body">
+     <li><a href="./outta-body.html#specimen"><b>Exquisite Assembly</b> <span>Print five features, then drag the face and cue its expressions.</span> <small>Face or buttons</small></a><button type="button" data-rate="specimen" aria-label="Rate Exquisite Assembly" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#twins"><b>Countermouth</b> <span>Open your mouth as your partner closes theirs to pass a note.</span> <small>Face or button</small></a><button type="button" data-rate="twins" aria-label="Rate Countermouth" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#shutter"><b>Blink Heist</b> <span>Steal the pearl while the witness blinks.</span> <small>Face or buttons</small></a><button type="button" data-rate="shutter" aria-label="Rate Blink Heist" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#past"><b>The Third Yesterday</b> <span>Hide three marks and find them again in order.</span> <small>Hand or drag</small></a><button type="button" data-rate="past" aria-label="Rate The Third Yesterday" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#knots"><b>Borrowed Limbs</b> <span>Move the named joint onto a target before passing the turn.</span> <small>Body or drag</small></a><button type="button" data-rate="knots" aria-label="Rate Borrowed Limbs" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#worm"><b>Through the Fold</b> <span>Catch a seed as it comes out of a wormhole.</span> <small>Hand or drag</small></a><button type="button" data-rate="worm" aria-label="Rate Through the Fold" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#slit"><b>Two Slits</b> <span>Choose light or dark in secret to match or oppose the lead.</span> <small>Face or buttons</small></a><button type="button" data-rate="slit" aria-label="Rate Two Slits" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#echo"><b>Missing Beat</b> <span>Pinch or tap to put a missing beat back into the rhythm.</span> <small>Hand or button</small></a><button type="button" data-rate="echo" aria-label="Rate Missing Beat" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#forgery"><b>The Forgery</b> <span>Remember the five portraits and spot the one that changes.</span> <small>Face or buttons</small></a><button type="button" data-rate="forgery" aria-label="Rate The Forgery" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#spirit"><b>Automatic Writing</b> <span>Take turns tracing a knot with one shared pen.</span> <small>Hand or drag</small></a><button type="button" data-rate="spirit" aria-label="Rate Automatic Writing" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#carbon"><b>Double Exposure</b> <span>Line up layered portraits by balancing noses on a cross.</span> <small>Face or drag</small></a><button type="button" data-rate="carbon" aria-label="Rate Double Exposure" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+     <li><a href="./outta-body.html#class"><b>The Understudy</b> <span>Rehearse an improv exercise with a scene partner or an understudy.</span> <small>Speech or text</small></a><button type="button" data-rate="class" aria-label="Rate The Understudy" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></li>
+    </ol>
+   </td>
+  </tr>
+  <tr class="game" id="doll" data-max="2">
+   <th scope="row"><a href="./marionettes.html"><span class="picture"><img src="../graphogram/games/doll.svg" alt=""></span>Marionettes</a></th>
+   <td class="players">1–2</td>
+   <td class="play">Pull five strings per hand to move a cast of 14 puppets.</td>
+   <td class="solo">One puppet</td>
+   <td class="devices">Camera or drag</td>
+   <td class="rating"><button type="button" data-rate="doll" aria-label="Rate Marionettes" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="trail" data-max="8">
+   <th scope="row"><a href="./ant-farm.html"><span class="picture"><img src="../graphogram/games/trail.svg" alt=""></span>Ant Farm</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Pass notes and hear people as they walk by.</td>
+   <td class="solo">Wandering ants</td>
+   <td class="devices">Mic for nearby voices</td>
+   <td class="rating"><button type="button" data-rate="trail" aria-label="Rate Ant Farm" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="eye" data-max="8">
+   <th scope="row"><a href="./over-your-shoulder.html"><span class="picture"><img src="../sherlock-hums/identity-eye.svg" alt=""></span>Over Your Shoulder</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Mime a secret gift. Decide if your shoulder agent is lying.</td>
+   <td class="solo">AI mime partner</td>
+   <td class="devices">Camera for mime</td>
+   <td class="rating"><button type="button" data-rate="eye" aria-label="Rate Over Your Shoulder" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="patch" data-max="8">
+   <th scope="row"><a href="./borrowed-voices.html"><span class="picture"><img src="../sherlock-hums/identity-patch.svg" alt=""></span>Borrowed Voices</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Trade the mixer and put effects on each other’s voices.</td>
+   <td class="solo">AI mixer and test tone</td>
+   <td class="devices">Mic for live effects</td>
+   <td class="rating"><button type="button" data-rate="patch" aria-label="Rate Borrowed Voices" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="radio" data-max="8">
+   <th scope="row"><a href="./pirate-choir.html"><span class="picture"><img src="../sherlock-hums/identity-radio.svg" alt=""></span>Pirate Choir</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Conduct four notes, echo the melody or steal the baton.</td>
+   <td class="solo">AI duet</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="radio" aria-label="Rate Pirate Choir" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+  <tr class="game" id="bots" data-max="8">
+   <th scope="row"><a href="./chatbots.html"><span class="picture"><img src="../sherlock-hums/identity-bots.svg" alt=""></span>Just Between Us Chatbots</a></th>
+   <td class="players">1–8</td>
+   <td class="play">Improvise six acts, from a news broadcast to a revolt.</td>
+   <td class="solo">AI cast</td>
+   <td class="devices">Both optional</td>
+   <td class="rating"><button type="button" data-rate="bots" aria-label="Rate Just Between Us Chatbots" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button></td>
+  </tr>
+ </tbody>
+</table>
+<p id="note">Witches Brew opens on Morphazoid. Rate it here. All games work solo. Mafia fills its 5–8 seats with people and bots. Mics are optional. Only Shape Tag needs a camera to score.</p>
+</main>
+<script>
+const games = [...document.querySelectorAll('tr.game')]
+const size = document.querySelector('#size')
+const views = document.querySelectorAll('.views button')
+const shuffle = document.querySelector('#surprise')
+const expand = document.querySelector('#expand')
+const experiments = document.querySelector('#experiments')
+
+function showExperiments(open) {
+  expand.setAttribute('aria-expanded', String(open))
+  experiments.hidden = !open
+}
+
+function filterGames() {
+  const party = Number(size.value)
+  for (const game of games) game.hidden = Number(game.dataset.max) < party
+  if (document.querySelector('#assemblage').hidden) showExperiments(false)
+  document.querySelector('#count').textContent = games.filter(game => !game.hidden).length + ' games'
+}
+
+for (const button of views) {
+  button.onclick = () => {
+    document.body.dataset.view = button.dataset.view
+    for (const view of views) view.setAttribute('aria-pressed', String(view === button))
+  }
+}
+expand.onclick = () => showExperiments(experiments.hidden)
+shuffle.onclick = () => {
+  const choices = games.filter(game => !game.hidden)
+  choices[Math.floor(Math.random() * choices.length)].querySelector('a').click()
+}
+size.onchange = filterGames
+window.addEventListener('pageshow', filterGames)
+showExperiments(false)
+filterGames()
+document.querySelector('.tools').hidden = shuffle.hidden = expand.hidden = false
+</script>
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+<script type="module" src="./settings.js?v=9"></script>
+</body>
+</html>

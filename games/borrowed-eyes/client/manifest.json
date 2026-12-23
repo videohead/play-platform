@@ -7,7 +7,7 @@
   "description": "Guide a pilot to a wreck only the crew can see.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-d34bfac8b63ec43daae1213a5f6e389f331e2c16f81a3e8ae761131685c1c434"
+    "integrity": "sha256-1780de9d3ae746cbe6b3c5e7754c8e96c135d0ab1caf4ad3033e5def26516155"
   },
   "server": {
     "moduleId": "org.little-games.borrowed-eyes-runtime",

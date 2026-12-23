@@ -133,6 +133,7 @@ const raft=ballot({
  how:'Catch fish for yourself or plug a leak for everyone.',solo:'Share a boat with three rivals',
  rules:'Choose Repair or Fish privately each tide. Each repair restores one plank. Each fisher gets two fish. If the hull hits zero, everyone loses their catch and starts over.',
  buttons:['Repair','Fish'],
+ selectedAction:(s,e)=>s.choice[e.me],
  setup:e=>({hull:5,wrecks:0}),
  deal(s,e){s.damage=1+choose(e,Math.ceil(e.players.length*.64))},
  decide(s,e,i){return {action:s.hull<=s.damage+1||e.rand()<(i%2?.4:.3)?0:1}},
@@ -163,10 +164,6 @@ const raft=ballot({
      cameo(c,e,i,x,h-121,Math.min(66,w*.43),sea,foam)
      word(c,a<0?'·':a?'FISH':'FIX',x,h-218,25,sun,'center','monospace')
    })
-   for(const [j,t] of ['REPAIR','FISH'].entries()){
-     box(c,j*455+65,511,414,82,s.choice[e.me]===j?sun:foam)
-     word(c,t,j*455+272,551,40,sea)
-   }
  }
 },120,81)
 export default [clubs,auction,raft]

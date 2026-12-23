@@ -8,9 +8,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import type { McpToolName } from '@play-platform/contracts';
-import { TOOL_DEFINITIONS, callTool, ToolError, type BridgeParticipant, type PlatformBridge } from './tools.js';
+import { TOOL_DEFINITIONS, toolSchemas, callTool, ToolError, type BridgeParticipant, type PlatformBridge } from './tools.js';
 
 export interface GatewayOptions {
+  graphogram?: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
   bridge: PlatformBridge;
   /** Resolves a bearer token to a scoped participant; null denies access. */
   authenticate(token: string): Promise<BridgeParticipant | null>;
@@ -34,15 +35,23 @@ export interface GatewayOptions {
 function buildMcpServer(opts: GatewayOptions, participant: BridgeParticipant): McpServer {
   const server = new McpServer({ name: 'play-platform-gateway', version: '0.1.0' });
   for (const def of TOOL_DEFINITIONS) {
-    // The SDK's registerTool generic infers the schema type from inputSchema;
-    // our schemas are hand-built JSON Schema, so type the handler loosely.
+    const name = def.name as McpToolName;
+    // registerTool wants the Zod shape, not JSON Schema: it derives the wire
+    // schema itself and uses the same shape to parse incoming arguments.
+    // TOOL_DEFINITIONS keeps its JSON Schema for the OpenAI /v1 surface,
+    // which does want JSON Schema.
     (server as McpServer & { registerTool(name: string, init: unknown, cb: (args: Record<string, unknown>) => Promise<unknown>): void }).registerTool(
       def.name,
-      { description: def.description, inputSchema: def.inputSchema },
+      { description: def.description, inputSchema: toolSchemas[name].shape },
       async (args: Record<string, unknown>) => {
         try {
-          const result = await callTool(opts.bridge, def.name as McpToolName, args, participant);
-          return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result as Record<string, unknown> };
+          const result = await callTool(opts.bridge, name, args, participant);
+          return {
+            content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+            // structuredContent must be an object; tools that answer with an
+            // array or scalar are wrapped so the field stays well-formed.
+            structuredContent: isPlainObject(result) ? result : { result },
+          };
         } catch (err) {
           const code = err instanceof ToolError ? err.code : 'internal_error';
           const message = err instanceof Error ? err.message : 'Internal error.';
@@ -54,8 +63,15 @@ function buildMcpServer(opts: GatewayOptions, participant: BridgeParticipant): M
   return server;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function createGatewayHttpServer(opts: GatewayOptions) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if ((req.url ?? '').split('?')[0] === '/v1/graphogram' && opts.graphogram) {
+      await opts.graphogram(req, res); return;
+    }
     const auth = req.headers['authorization'] ?? '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
 

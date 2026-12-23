@@ -5,6 +5,7 @@
  * it the bridge answers read-only tools from the static catalog and denies
  * session-bound tools rather than inventing session state.
  */
+import { OPERATOR_SCOPES } from '@play-platform/contracts';
 import { startGateway } from './server.js';
 import { TOOL_DEFINITIONS } from './tools.js';
 import { SessionServiceBridge } from './session-bridge.js';
@@ -58,10 +59,9 @@ const standaloneBridge: PlatformBridge = {
   if (!isOperator && (!expected || token !== expected)) return null;
   const scopes = new Set(['session.read', 'game.catalog.read', 'game.rules.read', 'game.state.read', 'game.action.submit', 'session.message.send', 'game.event.propose', 'session.game.switch']);
   if (isOperator) {
-    // Operator credential: admin and DM scopes (ADR-010 boundary).
-    scopes.add('game.admin');
-    scopes.add('game.dm.broadcast');
-    scopes.add('game.dm.phase');
+    // Operator credential: admin, DM, direction and agent seating
+    // (ADR-010 boundary, extended by ADR-011).
+    for (const scope of OPERATOR_SCOPES) scopes.add(scope);
   }
   return {
     participantId: isOperator ? 'par_operator_agent' : 'par_gateway_agent',
@@ -119,6 +119,7 @@ if (!chat) {
 }
 
 const stop = await startGateway({
+  graphogram: (await import('./graphogram.js')).createGraphogramHandler({ sessionUrl: SESSION_SERVICE_URL, baseUrl: LITELLM_BASE, apiKey: CHAT_KEY, model: process.env['PLAY_CHAT_MODEL'] ?? 'openai/openai/gpt-5.2' }),
   bridge: liveBridge ?? standaloneBridge,
   authenticate,
   port: Number(process.env['PORT'] ?? 8942),

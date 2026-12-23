@@ -11,12 +11,8 @@ COPY games ./games
 COPY apps ./apps
 COPY services ./services
 COPY scripts ./scripts
-COPY vendor/gamebrain/sherlock-hums ./vendor/gamebrain/sherlock-hums
-COPY vendor/gamebrain/playtest ./vendor/gamebrain/playtest
-COPY vendor/gamebrain/graphogram ./vendor/gamebrain/graphogram
 RUN npm install --workspaces --include-workspace-root --no-audit --no-fund \
   && npm run build -w @play-platform/contracts -w @play-platform/game-sdk \
-  && npm run build:games \
   && npm run build -w apps/browser-shell
 
 # Runtime stage: nginx serving the static shell.

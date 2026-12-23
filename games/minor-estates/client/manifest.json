@@ -7,7 +7,7 @@
   "description": "Claim the most dots by moving your flag before the borders freeze.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-5ae770b1341c8f74f2397c78700d5ff476e7b6df293bd1083517e84a165999a5"
+    "integrity": "sha256-54d2278d7300a3f2e0d521bcd0147b487c9d41aef166690dac951b771a90bb3d"
   },
   "server": {
     "moduleId": "org.little-games.minor-estates-runtime",

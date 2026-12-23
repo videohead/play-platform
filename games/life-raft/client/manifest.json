@@ -7,7 +7,7 @@
   "description": "Catch fish for yourself or plug a leak for everyone.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-d9aefff5b7d3b1bbd1c8720ad3d00cdcde95151a4f04db35ce81d827bc16c2e6"
+    "integrity": "sha256-3a20e97ec09080524d094927235d3e231e4bedc68c46f9268239696051bbfd56"
   },
   "server": {
     "moduleId": "org.little-games.life-raft-runtime",

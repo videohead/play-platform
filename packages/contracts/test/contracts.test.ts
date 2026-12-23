@@ -44,23 +44,48 @@ test('every frozen message type is in MESSAGE_TYPES exactly once', () => {
   assert.ok(MESSAGE_TYPES.includes('game.state.delta'));
 });
 
-test('the frozen participant tool catalog is unchanged', () => {
-  // play.tools/0.1.0 froze these ten participant tools. Authoring, admin and
-  // dungeon-master tools are additive and operator-scoped, so assert the
-  // frozen set exactly rather than a total count that grows with them.
+// play.tools/0.1.0 froze these ten participant tools. Nothing may be removed,
+// renamed or reordered: an agent written against 0.1.0 must keep working.
+const FROZEN_V01_PARTICIPANT_TOOLS = [
+  'play_session_get',
+  'play_session_join',
+  'play_session_leave',
+  'play_game_list',
+  'play_game_get_capabilities',
+  'play_game_get_state',
+  'play_game_submit_action',
+  'play_agent_send_message',
+  'play_orchestrator_propose_event',
+  'play_orchestrator_request_switch',
+];
+
+/**
+ * Participant tools added after 0.1.0. Listing them explicitly keeps the
+ * freeze test meaningful: a new participant-scoped tool fails this suite
+ * until someone writes it down here, so the catalog cannot grow by accident.
+ */
+const ADDITIVE_PARTICIPANT_TOOLS = [
+  // ADR-012: read-only description tree and forward model.
+  'play_game_describe',
+  'play_game_legal_actions',
+  'play_game_simulate_action',
+];
+
+test('the frozen 0.1.0 participant tools are unchanged', () => {
   const participantTools = MCP_TOOLS.filter((t) => !OPERATOR_SCOPES.has(t.scope)).map((t) => t.name);
-  assert.deepEqual(participantTools, [
-    'play_session_get',
-    'play_session_join',
-    'play_session_leave',
-    'play_game_list',
-    'play_game_get_capabilities',
-    'play_game_get_state',
-    'play_game_submit_action',
-    'play_agent_send_message',
-    'play_orchestrator_propose_event',
-    'play_orchestrator_request_switch',
-  ]);
+  // Order and membership of the frozen ten must survive exactly.
+  assert.deepEqual(
+    participantTools.filter((name) => FROZEN_V01_PARTICIPANT_TOOLS.includes(name)),
+    FROZEN_V01_PARTICIPANT_TOOLS,
+  );
+});
+
+test('participant tools added after 0.1.0 are declared, not accidental', () => {
+  const participantTools = MCP_TOOLS.filter((t) => !OPERATOR_SCOPES.has(t.scope)).map((t) => t.name);
+  const unexpected = participantTools.filter(
+    (name) => !FROZEN_V01_PARTICIPANT_TOOLS.includes(name) && !ADDITIVE_PARTICIPANT_TOOLS.includes(name),
+  );
+  assert.deepEqual(unexpected, [], `undeclared participant tools: ${unexpected.join(', ')}`);
 });
 
 test('tool names are unique and every tool carries a scope', () => {

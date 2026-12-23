@@ -1,0 +1,37 @@
+.entryControls{position:relative;display:flex;align-items:center;gap:3px;width:max-content}
+.gear,.close{width:40px;justify-content:center;border-radius:6px}
+.gear svg{width:20px;stroke-width:1.55}
+.gear:hover,.close:hover,.gear:focus-visible{background:#eee}
+thead .rating{width:148px}
+#gateway.paired:after{content:"";background:#159452;width:8px;height:8px;border-radius:100%}
+#trivia .picture{background:#0a1838}
+#semantic .picture,#charades .picture{background:#eee}
+:is(#green,#semantic,#trivia,#charades) img{width:100%;height:100%;object-fit:cover}
+.settings{border:0;border-radius:12px;max-width:94vw;width:500px;max-height:90dvh;padding:0;box-shadow:0 20px 80px #0002;overscroll-behavior:contain;color:inherit}
+.settings::backdrop{background:#0a0a0a50}
+.settings section{padding:18px 24px}
+.settings :is(.top,.bottom,.tabs){display:flex;align-items:center;justify-content:space-between;gap:6px}
+.settings .top{margin-bottom:14px}
+.settings .close{font-size:28px}
+.settings h2{font-size:clamp(23px,5vw,32px);letter-spacing:-.05em;margin:0;line-height:1.05}
+.settings h3{font-size:16px;margin:18px 0 6px}
+.settings .tabs{border-bottom:1px solid #ddd}
+.settings [role=tab]{font-size:15px;letter-spacing:-.02em;border-bottom:2px solid transparent;color:#555}
+.settings [aria-selected=true]{border-color:currentColor;color:#000}
+.settings .panel{padding:24px 0;min-height:192px;counter-reset:steps;overflow-wrap:anywhere}
+.settings p{margin:0 0 .85em;line-height:1.45}
+.settings strong{display:block;margin-bottom:.9em}
+.settings p:last-child{margin-bottom:0}
+.settings .muted{color:#555;font-size:14px;margin:16px 0 10px}
+.settings .panel a,.settings form a{text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.settings .step{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:baseline}
+.settings .step:before{counter-increment:steps;content:counter(steps);border:1px solid;line-height:24px;text-align:center;font-size:14px;border-radius:50%}
+.settings blockquote{white-space:pre-wrap;margin:6px 0;border-left:2px solid;padding-left:12px}
+.settings .bottom{padding-top:16px;border-top:1px solid #ddd}
+.settings .bottom :last-child{background:#171717;color:white;padding:10px 16px;border-radius:6px}
+.settings form label{display:block;font-size:14px;margin:12px 0}
+.settings input{width:100%;display:block;font:16px DM,Arial,sans-serif;border:1px solid #888;padding:10px;border-radius:4px;margin-top:4px}
+@media(max-width:1100px){thead .rating{width:120px}.entryControls [data-rate]{width:46px}.entryControls [data-rate] span+span{display:none}}
+@media(max-width:520px){.entryControls{gap:0}.entryControls [data-rate]{width:36px}.settings section{padding:16px}.settings [role=tab]{font-size:14px}.links{gap:9px}.game th{overflow-wrap:anywhere}.game a{letter-spacing:-.04em}.game .rating{padding-right:21px}}
+@media(max-width:380px){.game th{font-size:18px}.game .picture{width:55px}.game a,.game .players{padding-left:62px}.game a::before{display:none}.game .rating{padding-right:0}}
+@media print{.entryControls,dialog{display:none}}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#031624">
+<title>Dunno · Game Deck</title>
+<link rel="icon" href="./trivia.svg">
+<link rel="stylesheet" href="./party.css">
+<link rel="stylesheet" href="./trivia.css">
+<script type="module" src="./trivia.js?v=cast1"></script>
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body>
+<main>
+ <header>
+  <a href="./">← Game Deck</a>
+  <button type="button" data-rate="trivia" aria-haspopup="dialog">☆ Rate</button>
+  <span id="count">Solo</span>
+  <div class="line">
+   <button id="host">Invite</button><button id="join" aria-haspopup="dialog">Join</button>
+   <button id="copy" hidden></button><button id="leave" hidden>Leave</button>
+  </div>
+ </header>
+ <p id="notice" role="status"></p>
+ <section class="host">
+  <div><h1>Dunno</h1>
+   <p id="name">Alec Tribeck <span>from Neptune</span></p>
+   <p id="aside" aria-live="polite"></p>
+   <div class="line"><button id="speak" aria-pressed="false">Voice off</button><span id="origin"></span></div>
+  </div>
+  <img src="./trivia.svg" alt="">
+ </section>
+ <div class="layout">
+  <section id="cast" aria-label="Video room">
+   <div id="people"></div>
+   <div class="line devices">
+    <button id="cam" aria-pressed="false">Camera off</button><button id="mic" aria-pressed="false">Mic off</button>
+    <button id="color" aria-pressed="true">Color</button><button id="listen" hidden>Hear room</button>
+   </div>
+  </section>
+  <section class="board">
+   <div class="bar"><span id="round"></span><span id="timer"></span></div>
+   <h2 id="prompt" aria-live="polite"></h2>
+   <p id="rule"></p>
+   <div id="options"></div>
+   <p id="result" role="status"></p>
+   <a id="source" target="_blank" rel="noopener noreferrer" hidden>NASA Science ↗</a>
+   <button id="next" class="primary"></button>
+   <p id="waiting" hidden>Waiting for the host.</p>
+   
+  </section>
+ </div>
+ <footer>Camera and mic are shared when enabled. The host can inspect the answers.</footer>
+</main>
+<dialog id="door" aria-label="Join a room">
+ <form id="enter">
+  <label>Room code<input id="code" required maxlength="3" pattern="[a-zA-Z]{3}" autocapitalize="characters" autocomplete="off" placeholder="ABC"></label>
+  <div class="line"><button type="button" id="cancel">Cancel</button><button class="primary">Join</button></div>
+ </form>
+</dialog>
+
+</body>
+</html>

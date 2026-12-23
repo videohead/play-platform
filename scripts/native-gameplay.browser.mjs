@@ -32,6 +32,10 @@ const cases = {
   'gravity-pong': { game: 'org.play.gravity-pong', run: gravityPong },
   'quantum-maze': { game: 'org.play.quantum-maze', run: quantumMaze },
   'tiny-planet': { game: 'org.play.tiny-planet', run: tinyPlanet },
+  'pixel-racers': { game: 'org.play.pixel-racers', run: pixelRacers },
+  'human-circuit': { game: 'org.play.human-circuit', run: humanCircuit },
+  'chaos-controller': { game: 'org.play.chaos-controller', run: chaosController },
+  'signal-lost': { game: 'org.play.signal-lost', run: signalLost },
   media: { game: 'org.little-games.dunno', run: media },
 };
 const args = process.argv.slice(2);
@@ -84,7 +88,7 @@ async function createSession(browser, gameId) {
     } catch {}
   }));
   const createdResponse = host.waitForResponse(response => response.url().endsWith('/api/session') && response.request().method() === 'POST');
-  await host.locator(`[data-game-card="${gameId}"]`).click();
+  await host.locator(`[data-private-game-card="${gameId}"]`).click();
   const response = await createdResponse;
   assert.equal(response.status(), 201, 'Session creation succeeds');
   const session = await response.json();
@@ -111,9 +115,17 @@ async function sessionInfo(page, session) {
 
 async function deckGame({ host, guest, session, privateFrames }, game) {
   const root = `[data-game="${game.id}"]`;
-  for (const page of [host, guest]) await page.locator(root).getByRole('button', { name: 'Join table', exact: true }).click();
+  const audioTracks = new Map();
+  assert.equal(await host.locator(root).getByRole('button', { name: 'Start Game', exact: true }).isDisabled(), true);
+  for (const page of [host, guest]) {
+    const setup = page.locator(root).getByRole('group', { name: 'Game setup', exact: true });
+    const bounds = await setup.boundingBox();
+    const board = await page.locator(root).locator(game.id === 'horse-trade' ? '#floor' : 'canvas').boundingBox();
+    assert.ok(bounds && board && bounds.y + bounds.height <= board.y, 'Setup precedes the game board');
+    await setup.getByRole('button', { name: 'Take a Seat', exact: true }).click();
+  }
   for (const page of [host, guest]) await page.locator(`${root}[data-seats="2"]`).waitFor();
-  await host.locator(root).getByRole('button', { name: 'Start round', exact: true }).click();
+  await host.locator(root).getByRole('button', { name: 'Start Game', exact: true }).click();
   for (const page of [host, guest]) await page.locator(`${root}[data-phase="playing"]`).waitFor();
   const canvas = guest.locator(root).locator('canvas');
   await canvas.focus(); await canvas.press('ArrowRight'); await canvas.press('Space');
@@ -125,6 +137,20 @@ async function deckGame({ host, guest, session, privateFrames }, game) {
   assert.ok(latest.tick >= 10 && latest.state, 'Guest receives authoritative per-player frames');
   if (!game.view) assert.equal(latest.players[1].x, .55, 'Guest keyboard input is accepted by the authoritative runtime');
   if (game.id === 'velvet-rope') assert.deepEqual(latest.state.choice, [-1, 0], 'Guest sees its own ballot but not the host ballot');
+  if (game.id === 'life-raft' || game.id === 'blot-test') {
+    await host.locator(root).getByRole('button', { name: 'New Round', exact: true }).click();
+    await guest.locator(`${root}[data-round="2"]`).waitFor();
+    for (const label of game.buttons) {
+      assert.equal(await guest.locator(root).getByRole('button', { name: label, exact: true }).count(), 1);
+    }
+    const first = guest.locator(root).getByRole('button', { name: game.buttons[0], exact: true });
+    await first.focus(); await first.press('Enter');
+    await guest.locator(root).getByRole('button', { name: game.buttons[0], exact: true, pressed: true }).waitFor();
+    await guest.locator(root).getByRole('button', { name: game.buttons[1], exact: true }).click();
+    await guest.locator(root).getByRole('button', { name: game.buttons[1], exact: true, pressed: true }).waitFor();
+    assert.equal(await first.getAttribute('aria-pressed'), 'false');
+    assert.equal(await host.locator(root).getByRole('button', { pressed: true }).count(), 0, 'A private choice is not highlighted for another player');
+  }
   assert.ok(!('board' in latest) && !('random' in latest), 'Server checkpoint stays off the wire');
   if (game.id === 'borrowed-eyes') assert.ok(latest.state.goal, 'Navigator receives private dive chart');
   for (const [size, page] of [['desktop', host], ['mobile', guest]]) {
@@ -148,6 +174,11 @@ async function deckGame({ host, guest, session, privateFrames }, game) {
       const element = document.querySelector(selector);
       return Number(element?.dataset.mediaTracks) >= 2 && Number(element?.dataset.videoDraws) > 0;
     }, root, { timeout: 60000 });
+    for (const page of [host, guest]) {
+      await page.getByRole('button', { name: 'Mute microphone', exact: true }).waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('.session-media audio')].some(audio => audio.srcObject?.getAudioTracks().some(track => track.readyState === 'live')));
+      audioTracks.set(page, await page.locator('.session-media audio').evaluateAll(elements => elements.flatMap(audio => audio.srcObject?.getAudioTracks().map(track => track.id) ?? []).sort()));
+    }
   }
   const before = await sessionInfo(host, session);
   await host.getByLabel('Switch game').selectOption('org.little-games.dunno');
@@ -159,8 +190,24 @@ async function deckGame({ host, guest, session, privateFrames }, game) {
   if (game.id === 'hotel-portage') {
     for (const page of [host, guest]) {
       await page.locator('[data-media-connected="true"]').waitFor();
+      assert.equal(await page.locator('.session-media').getAttribute('data-mic'), 'true', 'Switching ordinary games preserves the enabled microphone');
+      assert.deepEqual(await page.locator('.session-media audio').evaluateAll(elements => elements.flatMap(audio => audio.srcObject?.getAudioTracks().filter(track => track.readyState === 'live').map(track => track.id) ?? []).sort()), audioTracks.get(page), 'The same live remote microphone track survives the switch');
       await page.getByRole('button', { name: 'Turn camera off', exact: true }).click();
       await page.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+      await page.locator('.session-media[data-camera="false"][data-mic="false"]').waitFor();
+    }
+    for (const page of [host, guest]) {
+      await page.waitForFunction(() => document.querySelectorAll('.session-media audio, .session-media video').length === 0);
+    }
+    for (const page of [host, guest]) {
+      await page.getByRole('button', { name: 'Unmute microphone', exact: true }).click();
+      await page.getByRole('button', { name: 'Mute microphone', exact: true }).waitFor();
+    }
+    await host.getByLabel('Switch game').selectOption('org.little-games.graphogram');
+    for (const page of [host, guest]) {
+      await waitForGame(page, 'org.little-games.graphogram');
+      await page.locator('.session-media[data-mic="false"]').waitFor();
+      await page.waitForFunction(() => document.querySelectorAll('.session-media audio').length === 0);
     }
   }
 }
@@ -219,7 +266,7 @@ async function greenScreenUI({ host, guest }) {
   const server = createGamePreview().listen(0, '127.0.0.1');
   await once(server, 'listening');
   let originalContext;
-  const reference = `http://127.0.0.1:${server.address().port}/vendor/gamebrain/playtest/green-screen.html`;
+  const reference = `http://127.0.0.1:${server.address().port}/green-screen/playtest/green-screen.html`;
   try {
     originalContext = await host.context().browser().newContext();
     const original = await originalContext.newPage();
@@ -687,6 +734,75 @@ async function gravityPong({ host, guest, privateFrames }) {
   console.log('PASS Gravity Pong: two walls defended, host-gated rally, server-simulated ball and per-seat paddle authority');
 }
 
+async function signalLost({ host, guest }) {
+  const root = '[data-game="signal-lost"]';
+  // NOTE: the plugin renders inside an open shadow root (like every native
+  // game here), so all reads go through Playwright locators, which pierce the
+  // boundary; page.evaluate + document.querySelectorAll would see nothing.
+  for (const page of [host, guest]) {
+    await page.locator(root).getByRole('button', { name: 'Join the team', exact: true }).click();
+  }
+  for (const page of [host, guest]) await page.locator(`${root}[data-seats="2"]`).waitFor();
+  // The match is host-gated: the guest is never shown the control.
+  assert.equal(await guest.locator(root).getByRole('button', { name: 'Start the match', exact: true }).count(), 0);
+  await host.locator(root).getByRole('button', { name: 'Start the match', exact: true }).click();
+  for (const page of [host, guest]) await page.locator(`${root}[data-phase="running"]`).waitFor();
+
+  // The host is round one's encoder. data-sent is written only inside the
+  // encoder render branch, so a present value proves the targeted view landed.
+  await host.locator(`${root}[data-role="encoder"]`).waitFor();
+  const secret = await host.locator(root).locator('[data-secret-icon]').evaluateAll(
+    (nodes) => nodes.map((n) => n.dataset.secretIcon),
+  );
+  assert.equal(await guest.locator(root).getAttribute('data-role'), 'decoder', 'The guest decodes round one');
+  assert.ok(secret.length >= 3, 'The encoder is shown the secret code');
+  assert.equal(await host.locator(root).locator('[data-secret-icon]').count(), secret.length);
+  // The secret must not leak into the decoder's DOM.
+  assert.equal(await guest.locator(root).locator('[data-secret-icon]').count(), 0, 'The decoder is never shown the secret');
+
+  // The encoder transmits the secret glyphs; the channel drops some server-side.
+  for (const glyph of secret) {
+    await host.locator(root).locator(`[data-send-icon="${glyph}"]`).first().click();
+  }
+  await host.locator(`${root}[data-sent]`).waitFor();
+
+  // The decoder reads what survived the lossy channel (receiver chips pierce).
+  await guest.locator(root).waitFor({ state: 'attached' });
+  await guest.waitForFunction((r) => Number(document.querySelector(r)?.dataset.delivered ?? 0) > 0, root, { timeout: 5000 })
+    .catch(async () => {
+      // dataset is on the light-DOM host, so document.querySelector CAN see it;
+      // if delivery is genuinely empty this run, surface it clearly.
+      throw new Error('No transmissions survived the channel this round');
+    });
+  const received = await guest.locator(root).locator('[data-received-icon]').evaluateAll(
+    (nodes) => nodes.map((n) => n.dataset.receivedIcon),
+  );
+  assert.ok(received.length > 0, 'Some transmissions survive the lossy channel');
+  assert.ok(received.length <= secret.length, 'The channel never invents glyphs');
+
+  // Reconstruct by padding what arrived with the first received glyph so the
+  // submission is well-formed; the runtime scores positional correctness.
+  const codeLength = secret.length;
+  const guess = received.slice(0, codeLength);
+  while (guess.length < codeLength) guess.push(received[0]);
+  for (const glyph of guess) {
+    await guest.locator(root).locator(`[data-pick-icon="${glyph}"]`).first().click();
+  }
+  await guest.locator(root).locator('[data-submit-guess="true"]').click();
+  for (const page of [host, guest]) await page.locator(`${root}[data-phase="scored"]`).waitFor();
+
+  // The match is host-gated through the round advance too.
+  assert.equal(await guest.locator(root).getByRole('button', { name: 'Next round', exact: true }).count(), 0);
+  await host.locator(root).getByRole('button', { name: 'Next round', exact: true }).click();
+  for (const page of [host, guest]) await page.locator(`${root}[data-round="1"]`).waitFor();
+  // Roles rotate: the guest now encodes and sees the new round's secret.
+  await guest.locator(`${root}[data-role="encoder"]`).waitFor();
+  assert.ok((await guest.locator(root).locator('[data-secret-icon]').count()) >= 4, 'The rotated encoder sees the longer round-two code');
+
+  await fitsAndShoots([['desktop', host], ['mobile', guest]], root, 'signal-lost');
+  console.log('PASS Signal Lost: host-gated match, encoder-only secret, lossy channel, decoder reconstruction, role rotation');
+}
+
 async function quantumMaze({ host, guest, privateFrames }) {
   const root = '[data-game="quantum-maze"]';
   for (const page of [host, guest]) {
@@ -756,15 +872,18 @@ async function tinyPlanet({ host, guest, privateFrames }) {
   assert.equal(landed.continents.length, 5, 'Seeded terrain travels with the snapshot');
 
   // Planting consumes a named packet and places a prop where the walker stands.
+  // A satchel can hold two copies of one kind, so address the slot, not the name.
   const packet = landed.satchel[0];
-  await guest.locator(root).getByRole('button', { name: `Plant ${landed.kinds[packet]}`, exact: true }).click();
+  const slot = guest.locator(root).locator('button.seed[data-slot="0"]');
+  assert.equal(await slot.innerText(), `Plant ${landed.kinds[packet]}`, 'Slot one offers the packet it holds');
+  await slot.click();
   await guest.waitForFunction(selector => Number(document.querySelector(selector)?.dataset.props) === 1, root);
   const planted = latest();
   assert.equal(planted.props.length, 1);
   assert.equal(planted.props[0].kind, packet, 'The prop is the packet that was held');
   assert.equal(planted.props[0].hue, planted.walkers[1].hue, 'The prop carries its planter colour');
   assert.equal(planted.satchel.length, 3, 'The spent slot refills');
-  await host.locator(root).getByText(`A ${landed.kinds[packet]} took root.`, { exact: true }).waitFor();
+  await host.locator(root).getByText(`A ${landed.kinds[packet]} took root.`, { exact: true }).first().waitFor();
 
   // Walking is a server-clamped stride.
   const before = planted.walkers[1].lon;
@@ -784,6 +903,153 @@ async function tinyPlanet({ host, guest, privateFrames }) {
   assert.equal(reseeded.props.length, 0, 'A host reseed clears the prop ledger for everyone');
   assert.equal(reseeded.walkers.length, 2, 'Walkers keep their place through a reseed');
   console.log('PASS Tiny Planet: shared world, private seed satchels, server-clamped strides and host-only reseed');
+}
+
+async function pixelRacers({ host, guest, privateFrames }) {
+  const root = '[data-game="pixel-racers"]';
+  for (const page of [host, guest]) {
+    await page.locator(root).getByRole('button', { name: 'Take a car', exact: true }).click();
+  }
+  for (const page of [host, guest]) await page.locator(`${root}[data-racers="2"]`).waitFor();
+  // Starting the race is host-gated: the guest is never shown the control.
+  assert.equal(await guest.locator(root).getByRole('button', { name: 'Start race', exact: true }).count(), 0);
+  await host.locator(root).getByRole('button', { name: 'Start race', exact: true }).click();
+  for (const page of [host, guest]) await page.locator(`${root}[data-phase="countdown"]`).waitFor();
+
+  const latest = () => privateFrames.filter(state => state?.phase === 'countdown' || state?.phase === 'racing').at(-1);
+  await guest.waitForFunction(selector => document.querySelector(selector)?.dataset.me === '1', root);
+  const staged = latest();
+  assert.equal(staged.me, 1, 'The guest is told its own car and no other');
+  assert.equal(staged.racers.length, 2);
+  assert.equal(staged.laps, 3);
+  assert.equal(staged.checkpoints, 8);
+  assert.equal(staged.pads.length, 5, 'Boost pads travel with the snapshot');
+  assert.equal(staged.track.samples.length, 120, 'The seeded circuit travels with the snapshot');
+  assert.equal(typeof staged.myBoost, 'number', 'The guest reads its own boost reserve');
+  assert.ok(staged.racers.every(racer => !('boost' in racer)), 'No rival boost reserve is on the wire');
+  assert.ok(!('seed' in staged) && !('requirements' in staged), 'The private checkpoint stays off the wire');
+
+  // Lights out is server-owned; the client only displays the countdown.
+  await guest.locator(`${root}[data-phase="racing"]`).waitFor({ timeout: 20_000 });
+
+  // The guest drives its own car; only the runtime may move it. The throttle
+  // is a held key, so press and release around the observation window.
+  const canvas = guest.locator(root).locator('canvas');
+  await canvas.focus();
+  await guest.keyboard.down('ArrowUp');
+  let rolling;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    rolling = privateFrames.filter(state => state?.phase === 'racing').at(-1);
+    if (rolling && rolling.tick >= 20 && rolling.racers[1]?.speed > 0) break;
+    await guest.waitForTimeout(250);
+  }
+  await guest.keyboard.up('ArrowUp');
+  assert.ok(rolling.tick >= 20, 'The session clock drives the simulation');
+  assert.ok(rolling.racers[1].speed > 0, 'Guest throttle is accepted by the authoritative runtime');
+  assert.equal(rolling.racers[0].speed, 0, 'One throttle does not drive the other car');
+
+  await fitsAndShoots([['desktop', host], ['mobile', guest]], root, 'pixel-racers');
+  console.log('PASS Pixel Racers: two cars gridded, host-gated lights, server-driven physics and a private boost reserve');
+}
+
+async function humanCircuit({ host, guest, privateFrames }) {
+  const root = '[data-game="human-circuit"]';
+  for (const page of [host, guest]) {
+    await page.locator(root).getByRole('button', { name: 'Take a station', exact: true }).click();
+  }
+  for (const page of [host, guest]) await page.locator(`${root}[data-operators="2"]`).waitFor();
+  // Powering up is host-gated: the guest is never shown the control.
+  assert.equal(await guest.locator(root).getByRole('button', { name: 'Power up', exact: true }).count(), 0);
+  await host.locator(root).getByRole('button', { name: 'Power up', exact: true }).click();
+  for (const page of [host, guest]) await page.locator(`${root}[data-phase="running"]`).waitFor();
+
+  const latest = () => privateFrames.filter(state => state?.phase === 'running').at(-1);
+  await guest.waitForFunction(selector => document.querySelector(selector)?.dataset.mine === '1', root);
+  const running = latest();
+  assert.equal(running.stations.length, 3, 'Level one is the three-component machine');
+  assert.deepEqual(running.mine, [1], 'The guest operates only the station dealt to it');
+  assert.deepEqual(running.relays.map(relay => relay.stage), [2], 'The guest reads only the gauge after its own stage');
+  assert.ok(running.packet, 'A signal is already on the board');
+  assert.ok(!('requirements' in running), 'The full wiring diagram stays off the wire');
+  assert.ok(
+    running.stations.every(station => !('required' in station)),
+    'A published station never carries the bus it demands',
+  );
+
+  // The guest can only operate its own stage, and its panel proves it.
+  const guestPanel = guest.locator(root).locator('.panel');
+  assert.equal(await guestPanel.count(), 1, 'The guest is handed exactly one selector panel');
+  await assert.doesNotReject(guestPanel.first().getByRole('heading', { name: /Stage 2 selector/ }).waitFor());
+
+  // Throwing a selector mutates only that stage, through the authoritative path.
+  const before = running.stations[1].bus;
+  const target = running.buses[(before + 1) % running.buses.length];
+  await guestPanel.first().getByRole('button', { name: target, exact: true }).click();
+  await guest.waitForTimeout(400);
+  const thrown = latest();
+  assert.equal(thrown.stations[1].busLabel, target, 'The guest selector is accepted by the authoritative runtime');
+  assert.equal(thrown.stations[0].bus, running.stations[0].bus, 'One selector does not move another stage');
+
+  // The host holds the other two stations and reads a different gauge set.
+  const hostFrame = await host.locator(root).getAttribute('data-mine');
+  assert.equal(hostFrame, '0,2', 'Stations are dealt round-robin across operators');
+
+  await fitsAndShoots([['desktop', host], ['mobile', guest]], root, 'human-circuit');
+  console.log('PASS Human Circuit: split machine, host-gated power-up, per-stage authority and private wiring gauges');
+}
+
+async function chaosController({ host, guest, privateFrames }) {
+  const root = '[data-game="chaos-controller"]';
+  for (const page of [host, guest]) {
+    await page.locator(root).getByRole('button', { name: 'Join run', exact: true }).click();
+  }
+  // Starting the run is host-gated: the guest is never shown the control.
+  assert.equal(await guest.locator(root).getByRole('button', { name: 'Start run', exact: true }).count(), 0);
+  await host.locator(root).getByRole('button', { name: 'Start run', exact: true }).click();
+  for (const page of [host, guest]) await page.locator(`${root}[data-phase="running"]`).waitFor();
+
+  const latest = () => privateFrames.filter(state => state?.phase === 'running').at(-1);
+  await guest.waitForFunction(selector => document.querySelector(selector)?.dataset.seat === 'controller', root);
+  const running = latest();
+  assert.equal(running.seat, 'controller', 'The guest is dealt the controller seat');
+  assert.ok(running.runner?.id, 'The runner is named in shared state');
+  assert.equal(running.hand.length, 3, 'A controller is dealt a private hand');
+  assert.equal(running.controllers.length, 1);
+  assert.equal(running.controllers[0].handSize, 3, 'Others see a hand size and nothing else');
+  assert.ok(
+    running.controllers.every(controller => !('hand' in controller)),
+    'A published controller never carries its cards',
+  );
+  assert.ok(!('seed' in running), 'The private checkpoint stays off the wire');
+  assert.equal(running.gravityScale, 1, 'No rule is live at the start');
+
+  // The host is the runner this round and is shown no cards at all.
+  await host.waitForFunction(selector => document.querySelector(selector)?.dataset.seat === 'runner', root);
+  assert.equal(await host.locator(root).locator('#hand li').count(), 0, 'The runner is shown no hand');
+
+  // The runner moves through the authoritative path.
+  const canvas = host.locator(root).locator('canvas');
+  await canvas.focus();
+  await canvas.press('ArrowRight');
+  await host.waitForFunction(selector => Number(document.querySelector(selector)?.dataset.furthest) > 0, root);
+  const moved = latest();
+  assert.ok(moved.runner.x > 0, 'Runner input is accepted by the authoritative runtime');
+
+  // Playing a card from the private hand becomes a public live rule. A hand can
+  // hold two copies of a card, so address the slot rather than the name.
+  const card = running.hand[0];
+  const cardButton = guest.locator(root).locator('#hand button[data-slot="0"]');
+  assert.equal(await cardButton.getAttribute('data-card'), card, 'Slot one offers the card the hand holds');
+  await cardButton.click();
+  await guest.waitForFunction(selector => Number(document.querySelector(selector)?.dataset.rules) >= 1, root);
+  const bent = latest();
+  assert.equal(bent.rules[0].card, card, 'The played card is published as a live rule');
+  assert.ok(bent.rules[0].remaining > 0, 'The rule carries a server-owned deadline');
+  assert.equal(bent.hand.length, 2, 'The card left the private hand');
+  await host.locator(`${root}[data-rules="1"]`).waitFor();
+
+  await fitsAndShoots([['desktop', host], ['mobile', guest]], root, 'chaos-controller');
+  console.log('PASS Chaos Controller: asymmetric seats, host-gated start, server physics and private rule-card hands');
 }
 
 async function movement({ host, guest, privateFrames }) {
@@ -809,7 +1075,7 @@ async function movement({ host, guest, privateFrames }) {
   console.log('PASS Movement: two players move independently and both canvases render authoritative state');
 }
 
-async function graphogram({ host, guest, privateFrames }) {
+async function graphogram({ host, guest, privateFrames, session }) {
   for (const page of [host, guest]) await page.getByRole('button', { name: 'Enter graph', exact: true }).click();
   await host.getByText('2 voices | 0 links | revision 2', { exact: true }).waitFor();
   await guest.getByText('2 voices | 0 links | revision 2', { exact: true }).waitFor();
@@ -824,7 +1090,49 @@ async function graphogram({ host, guest, privateFrames }) {
   await guest.getByText('2 voices | 1 links | revision 4', { exact: true }).waitFor();
   assert.equal(privateFrames.at(-1).links.length, 1);
   assert.equal(Object.values(privateFrames.at(-1).players).reduce((sum, player) => sum + player.dx, 0), 1);
-  console.log('PASS Graphogram trial: two participants, shared link and movement (not private audio routing)');
+  const root = '[data-game="graphogram"]';
+  for (const [size, page] of [['desktop', host], ['mobile', guest]]) {
+    const game = page.locator(root);
+    for (const view of ['Circle', 'Across']) {
+      await game.getByRole('button', { name: view, exact: true }).click();
+      assert.equal(await game.getAttribute('data-view'), view.toLowerCase());
+      assert.equal(await game.locator('.portrait svg').count(), 2, 'Both original portraits are present');
+      const geometry = await game.locator('.portrait:visible').evaluateAll(elements => elements.map(element => {
+        const rect = element.getBoundingClientRect(), stage = element.parentElement.getBoundingClientRect();
+        return { width: rect.width, height: rect.height, visible: rect.right > stage.left && rect.left < stage.right && rect.bottom > stage.top && rect.top < stage.bottom };
+      }));
+      assert.ok(geometry.length > 0 && geometry.every(item => item.width > 20 && item.height > 20 && item.visible), 'Original portraits have visible geometry');
+      const colors = await game.locator('canvas').first().evaluate(canvas => {
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const unique = new Set();
+        for (let offset = 0; offset < data.length; offset += 400) unique.add(`${data[offset]},${data[offset + 1]},${data[offset + 2]}`);
+        return unique.size;
+      });
+      assert.ok(colors > 3, 'Original room renderer draws more than a blank canvas');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${size} fits viewport`);
+      await page.screenshot({ path: `${artifacts}/graphogram-${view.toLowerCase()}-${size}.png`, fullPage: true });
+    }
+    await game.getByText('Appearance', { exact: true }).click();
+    await game.getByLabel('Avatar skin', { exact: true }).selectOption('bright');
+    await game.getByLabel('Blend mode', { exact: true }).selectOption('multiply');
+    await game.getByLabel('Show grid', { exact: true }).uncheck();
+    await page.locator('[data-media-connected="true"]').waitFor();
+    await page.getByRole('button', { name: 'Turn camera on', exact: true }).click();
+  }
+  for (const page of [host, guest]) await page.waitForFunction(selector => {
+    const game = document.querySelector(selector);
+    const videos = Array.from(game?.shadowRoot?.querySelectorAll('video') ?? []);
+    return Number(game?.dataset.mediaTracks) >= 2 && videos.every(video => video.readyState >= 2 && video.videoWidth > 0);
+  }, root, { timeout: 60000 });
+  const before = await sessionInfo(host, session);
+  await host.getByLabel('Switch game').selectOption('org.little-games.dunno');
+  for (const page of [host, guest]) {
+    await waitForGame(page, 'org.little-games.dunno');
+    assert.equal(await page.locator(root).count(), 0);
+    assert.ok(await page.getByRole('button', { name: 'Turn camera off', exact: true }).isVisible(), 'Session camera survives Graphogram disposal');
+  }
+  assert.equal((await sessionInfo(host, session)).mediaRoomId, before.mediaRoomId);
+  console.log('PASS Graphogram: original room and portraits, Circle/Across, desktop/mobile, authoritative move/link, shared video and disposal (not private audio routing)');
 }
 
 async function mafia({ host, guest, privateFrames }) {
@@ -882,13 +1190,41 @@ async function mafia({ host, guest, privateFrames }) {
   console.log('PASS Mafia: two private players, bot table, phase choices, completed game, role isolation, eight-seat replay, mobile');
 }
 
-async function coldRead({ host, guest }) {
+async function coldRead({ host, guest, session, privateFrames }) {
+  const root = '[data-game="cold-read"]';
+  await host.evaluate(() => {
+    const original = AudioNode.prototype.connect;
+    window.coldReadMeters = [];
+    window.coldReadSpeech = [];
+    window.coldReadSpeechCancelled = 0;
+    Object.defineProperty(window.speechSynthesis, 'speak', { configurable: true, value: utterance => window.coldReadSpeech.push(utterance.text) });
+    Object.defineProperty(window.speechSynthesis, 'cancel', { configurable: true, value: () => window.coldReadSpeechCancelled++ });
+    AudioNode.prototype.connect = function (...args) {
+      const result = Reflect.apply(original, this, args);
+      if (args[0] === this.context.destination) {
+        const analyser = this.context.createAnalyser(); analyser.fftSize = 2048;
+        Reflect.apply(original, this, [analyser]); window.coldReadMeters.push(analyser);
+      }
+      return result;
+    };
+  });
   for (const page of [host, guest]) await page.getByRole('button', { name: 'Join cast', exact: true }).click();
   await host.getByText('2 players in cast', { exact: true }).waitFor();
   await host.getByRole('button', { name: 'Choose scene', exact: true }).click();
   assert.equal(await guest.getByRole('button', { name: 'Action', exact: true }).count(), 0);
   await host.getByLabel('Script', { exact: true }).waitFor();
   assert.equal(await host.getByLabel('Script', { exact: true }).locator('option').count(), 15);
+  const scripts = await host.getByLabel('Script', { exact: true }).locator('option').evaluateAll(options => options.map(option => option.value));
+  for (const script of scripts) {
+    await host.getByLabel('Script', { exact: true }).selectOption(script);
+    await host.locator(`${root}[data-pending="false"]`).waitFor();
+    const background = await host.locator(root).locator('#tiles').evaluate(element => getComputedStyle(element).getPropertyValue('--photo') || getComputedStyle(element).getPropertyValue('--plate'));
+    const path = background.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+    assert.ok(path, `Script ${script} has an original scene background`);
+    const response = await host.request.get(path);
+    assert.equal(response.status(), 200, `Original scenery loads for script ${script}`);
+    assert.match(response.headers()['content-type'], /^image\//);
+  }
   await host.getByLabel('Script', { exact: true }).selectOption('0');
   await guest.locator('[data-scene]').filter({ hasText: 'Romeo & Juliet' }).waitFor();
   await host.getByRole('button', { name: 'Recast', exact: true }).click();
@@ -914,11 +1250,98 @@ async function coldRead({ host, guest }) {
   await guest.getByText('Take complete', { exact: true }).waitFor();
   await host.getByRole('button', { name: 'Another take', exact: true }).click();
   await host.getByLabel('Script', { exact: true }).waitFor();
-  for (const [name, page] of [['desktop', host], ['mobile', guest]]) {
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    await page.screenshot({ path: `${artifacts}/cold-read-${name}.png`, fullPage: true });
+  await host.getByLabel('Script', { exact: true }).selectOption({ label: 'Live from My House (Studio)' });
+  await guest.locator('[data-scene]').filter({ hasText: 'Live from My House' }).waitFor();
+  await guest.getByLabel('Hair', { exact: true }).selectOption('wave');
+  await host.locator(root).locator('.tile[data-hair="wave"]').waitFor();
+  const guestId = Object.keys(privateFrames.at(-1).reading.hair)[0];
+  assert.equal(privateFrames.at(-1).reading.hair[guestId], 'wave');
+  assert.equal(await guest.getByLabel('Shot', { exact: true }).count(), 0, 'Only the host directs shots');
+  await host.getByLabel('Shot', { exact: true }).selectOption(guestId);
+  for (const page of [host, guest]) {
+    await page.locator(root).locator(`.tile.inset[data-player="${guestId}"]`).waitFor();
+    await page.locator('[data-media-connected="true"]').waitFor();
+    await page.getByRole('button', { name: 'Turn camera on', exact: true }).click();
   }
-  console.log('PASS Cold Read: 15 scripts, shared cast, actor cue, director retake, completed reading, replay and mobile');
+  for (const page of [host, guest]) await page.waitForFunction(selector => {
+    const game = document.querySelector(selector), stage = game?.querySelector('.filmHome')?.shadowRoot;
+    return Number(game?.dataset.mediaTracks) >= 2 && Array.from(stage?.querySelectorAll('.tile') ?? []).every(tile => Number(tile.dataset.frames) > 0 && ['active', 'fallback'].includes(tile.dataset.matte));
+  }, root, { timeout: 60000 });
+  for (const [name, page] of [['desktop', host], ['mobile', guest]]) {
+    const stage = page.locator(root).locator('#tiles');
+    const assets = await stage.evaluate(element => ({
+      background: getComputedStyle(element).getPropertyValue('--plate'),
+      wigs: Array.from(element.querySelectorAll('.wardrobe image')).map(image => image.getAttribute('href')),
+    }));
+    assert.ok(assets.background.includes('newsroom.png'));
+    for (const url of [new URL('/cold-read/newsroom.png', base).href, ...assets.wigs]) {
+      const response = await page.request.get(url);
+      assert.equal(response.status(), 200, `Original asset loads: ${url}`);
+    }
+    const alpha = await stage.locator('.cutout').first().evaluate(canvas => {
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let transparent = 0, opaque = 0;
+      for (let offset = 3; offset < pixels.length; offset += 4) { if (pixels[offset] === 0) transparent++; if (pixels[offset] > 200) opaque++; }
+      return { transparent, opaque };
+    });
+    assert.ok(alpha.transparent > 100 && alpha.opaque > 100, 'Camera portrait has actual transparent pixels');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.screenshot({ path: `${artifacts}/cold-read-news-${name}.png`, fullPage: true });
+  }
+  const fixture = await host.request.get('https://storage.googleapis.com/mediapipe-assets/pose.jpg');
+  assert.equal(fixture.status(), 200);
+  const segmentation = await host.evaluate(async data => {
+    const { createSegmenter } = await import('/green-screen/graphogram/cutout.js');
+    const image = new Image(); image.src = data; await image.decode();
+    let coverage;
+    const model = await createSegmenter(result => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+      const painter = canvas.getContext('2d'); painter.drawImage(result.segmentationMask, 0, 0, 64, 64);
+      const pixels = painter.getImageData(0, 0, 64, 64).data;
+      coverage = { foreground: 0, background: 0 };
+      for (let offset = 3; offset < pixels.length; offset += 4) {
+        if (pixels[offset] > 200) coverage.foreground++;
+        if (pixels[offset] < 20) coverage.background++;
+      }
+    });
+    try { await model.send({ image }); return coverage; }
+    finally { await model.close(); }
+  }, `data:image/jpeg;base64,${(await fixture.body()).toString('base64')}`);
+  assert.ok(segmentation.foreground > 30 && segmentation.background > 100, 'Real segmentation model separates a person from the background');
+  await host.getByRole('button', { name: 'Add stand-in', exact: true }).click();
+  await host.getByRole('button', { name: 'Choose scene', exact: true }).click();
+  await host.getByRole('button', { name: 'Sound on', exact: true }).click();
+  await host.getByRole('button', { name: 'Read stand-ins aloud', exact: true }).click();
+  await host.getByLabel('Script', { exact: true }).selectOption({ label: 'The Public Has One Minute (Comedy)' });
+  await host.getByRole('button', { name: 'Action', exact: true }).click();
+  for (let count = 0; count < 35 && !privateFrames.at(-1)?.reading?.sound; count++) {
+    const before = await host.locator(root).getAttribute('data-cue');
+    await host.getByRole('button', { name: 'Next line', exact: true }).click();
+    await host.waitForFunction(({ selector, before }) => document.querySelector(selector)?.dataset.cue !== before, { selector: root, before });
+  }
+  await host.waitForFunction(() => window.coldReadMeters.some(meter => {
+    const samples = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(samples);
+    return samples.some(sample => Math.abs(sample) > .0001);
+  }));
+  assert.ok(await host.locator(root).getAttribute('data-sound-cue'), 'A real scripted Foley cue played');
+  for (let count = 0; count < 12 && !(await host.evaluate(() => window.coldReadSpeech.length)); count++) {
+    const cue = await host.locator(root).getAttribute('data-cue');
+    await host.getByRole('button', { name: 'Next line', exact: true }).click();
+    await host.waitForFunction(({ selector, cue }) => document.querySelector(selector)?.dataset.cue !== cue, { selector: root, cue });
+  }
+  const spoken = await host.evaluate(() => window.coldReadSpeech);
+  assert.ok(spoken.length > 0 && spoken.every(text => typeof text === 'string' && text.length > 0), 'Stand-in speaks the authoritative script text');
+  const cancellations = await host.evaluate(() => window.coldReadSpeechCancelled);
+  const before = await sessionInfo(host, session);
+  await host.getByLabel('Switch game').selectOption('org.little-games.dunno');
+  for (const page of [host, guest]) {
+    await waitForGame(page, 'org.little-games.dunno');
+    assert.equal(await page.locator(root).count(), 0);
+    assert.ok(await page.getByRole('button', { name: 'Turn camera off', exact: true }).isVisible());
+  }
+  assert.equal((await sessionInfo(host, session)).mediaRoomId, before.mediaRoomId);
+  assert.ok(await host.evaluate(previous => window.coldReadSpeechCancelled > previous, cancellations), 'Leaving Cold Read cancels queued stand-in speech');
+  console.log('PASS Cold Read: scripts, original film stage, shared shots/wardrobe, camera alpha cutouts, stand-ins, measured Foley, mobile and media-preserving disposal');
 }
 
 async function openStage(host, guest, slug) {

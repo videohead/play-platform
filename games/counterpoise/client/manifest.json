@@ -7,7 +7,7 @@
   "description": "Slide the suspended weights until the bar hangs level.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-4e6cb0cb65c644180307e7b3ba73416ddf957ddfec7052708046e2a2561905eb"
+    "integrity": "sha256-385d7b2c645e0e3948f773e43008cfa2da68dce8653d66342be94d8c96c279ea"
   },
   "server": {
     "moduleId": "org.little-games.counterpoise-runtime",

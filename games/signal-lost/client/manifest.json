@@ -1,0 +1,37 @@
+{
+  "manifestVersion": "0.1.0",
+  "id": "org.play.signal-lost",
+  "version": "0.1.0",
+  "sdkRange": ">=0.1.0 <0.2.0",
+  "title": "Signal Lost",
+  "description": "A comms puzzle on a broken channel. The encoder sees a secret glyph code and can only send a few icons before the line drops them. The decoder never sees the code, only what survives, and must rebuild it before the carrier tone fades.",
+  "client": {
+    "entrypoint": "./client.js",
+    "integrity": "sha256-f994ced22e51ac9fd2a6caa1f418827755ff8cc9fe028c062a1a296e7f9a6eb0"
+  },
+  "server": {
+    "moduleId": "org.play.signal-lost-runtime",
+    "version": "0.1.0"
+  },
+  "players": {
+    "min": 2,
+    "max": 8
+  },
+  "capabilities": {
+    "rendering": [
+      "canvas2d"
+    ],
+    "transports": [
+      "authoritative-ws"
+    ],
+    "agentRoles": [
+      "player",
+      "observer"
+    ]
+  },
+  "tests": {
+    "gameplay": "signal-lost",
+    "unit": "games/signal-lost/dist/test/signal-lost.test.js",
+    "players": 2
+  }
+}

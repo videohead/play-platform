@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>
+<base href="../sherlock-hums/lab/">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>outta body · Game Deck</title>
+<link rel="stylesheet" href="./lab.css?v=5"><link rel="icon" href="../strings.svg">
+<script type="module" src="./desk.js?v=9"></script>
+<link rel="stylesheet" href="./identities.css?v=4">
+<link rel="stylesheet" href="../../graphogram/games/rate-button.css?v=1">
+<script type="module" src="../../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body data-game="catalog">
+<header><a href="../../playtest/">← Game Deck</a><span id="network" role="status">Solo · 1–5 players</span>
+<div><button type="button" data-rate="assemblage" title="Rate this game" aria-label="Rate this game" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button><button id="invite">Invite</button><button id="join">Join</button><button hidden id="copy"></button><button hidden id="leave">Leave</button></div></header>
+<main>
+<div id="devices">
+<div class="heading">
+<div id="pick" hidden><button id="home">All twelve</button><select aria-label="Change experiment" id="game"></select></div>
+<div id="media">
+<button id="cam" aria-pressed="false" aria-describedby="permission"><svg viewBox="0 0 24 20" width="20" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="1" y="4" width="14" height="12" rx="2"/><path d="M15 8L22 4V16L15 12Z"/></svg><span id="camLabel">Turn on camera</span></button>
+<button id="mic" aria-pressed="false">Mic off</button><button id="color" aria-pressed="true">Color</button><button id="sound" aria-pressed="false">Tones</button></div>
+</div>
+<div class="status"><small id="permission">Camera optional. Your full frame and gestures are shared with the room.</small>
+<span role="status" id="signal"></span><span id="tracking"></span></div>
+</div>
+<section id="catalog">
+<div class="edition"><h1>outta body</h1><p>Choose an experiment</p></div>
+<nav id="plates" aria-label="Experiments"></nav>
+</section>
+<section id="play" hidden>
+
+<div class="stage">
+<div>
+<div id="surface"><canvas width="1000" height="600" id="print" tabindex="0" aria-label="Interactive stage"></canvas>
+<div id="finish" hidden><p id="result"></p><button id="again">Another round ↻</button></div></div>
+<div id="printShop">
+<label>Look <select id="treatment"><option value="collage">Photo collage</option><option value="night">Night press</option><option value="original">Original</option><option value="tear">Cut &amp; paste</option><option value="op">Optical</option><option value="ink">Etching</option></select></label>
+<span id="takes"></span>
+</div>
+<div id="people" aria-label="Camera feeds"></div>
+<small id="memory"></small>
+</div>
+<aside>
+<h2 id="name"></h2>
+<p id="tag"></p>
+<div id="box">
+<div id="tally" class="mono"></div><h3 id="cue"></h3><button class="hot" id="begin" hidden>Begin</button><div id="controls"></div>
+<p id="how"></p>
+<div class="bar"><button id="restart">Restart</button><button id="slow" aria-pressed="false">Slow</button></div>
+</div>
+<div id="prompt" hidden>
+<h3 id="assignment"></h3><p id="direction"></p><p id="returned"></p>
+<div class="bar"><button id="quick">Next cue</button><button id="another">Shuffle</button></div>
+</div>
+</aside></div>
+<section id="rehearse" hidden></section>
+</section>
+</main>
+<footer><a href="field-notes.html">Research &amp; rehearsal notes ↗</a><span>outta body</span></footer>
+<dialog id="door"><form><label>Three-letter room code<input maxlength="3" pattern="[a-zA-Z]{3}" required autocomplete="off"></label><button>Join</button><button type="button">Cancel</button></form></dialog>
+</body></html>

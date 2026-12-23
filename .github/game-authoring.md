@@ -4,6 +4,10 @@ Use this playbook to turn a short game idea into a native Play Platform game.
 It is written for an agent that must make a working, reviewable implementation,
 not merely generate a concept or a standalone web page.
 
+For restyling an existing native game without changing rules, follow
+[`game-design-ui-refresh.md`](game-design-ui-refresh.md). Horse Trade is the
+first completed pass; most Game Deck ports still need a distinct look.
+
 ## Start here
 
 Read, in order:
@@ -113,22 +117,20 @@ Do not run it against a standalone imported game directory. Do not recreate its
 filesystem by hand unless the script or advertised MCP tool is unavailable and
 the deviation is documented.
 
-### Generated and vendored assets
+### Published browser assets
 
-Some browser assets are generated, not authored. `apps/browser-shell/public/tracking/`
-is rebuilt by `scripts/build-tracking.mjs` from the pinned
-`vendor/gamebrain/sherlock-hums/` sources on every `prebuild`, so edits made
-directly to those copies are silently reverted on the next build. `vendor/` is
-pinned to an upstream revision and must stay byte-identical. Platform
-corrections therefore live as patches in `build-tracking.mjs`, each of which
-asserts that its target text still exists so a vendor bump fails the build
-instead of quietly dropping the fix.
+Published game clients and runtime assets are source-controlled under
+`apps/browser-shell/public/`. The web image copies these release artifacts; it
+does not import Gamebrain source or compile games. Hand tracking lives under
+`public/tracking`, Green Screen assets under `public/green-screen`, original
+interface assets under `public/original-games`, and each published client under
+`public/games/<slug>/client.js`.
 
 When a browser keeps running old code after a deploy, suspect caching before
 re-reading the source. Game bundles under `/games/` and the tracking assets
 carry no content hash in their filenames, so they are served `no-cache` and
-revalidate by etag. Bump the `?v=` cache key in `build-tracking.mjs` when
-changing a tracking asset: an already-cached entry does not revalidate on its
+revalidate by etag. Bump the worker/module `?v=` cache key when changing a
+tracking asset: an already-cached entry does not revalidate on its
 own, and a wrong cached content type will keep an ES module from executing.
 
 ## 4. Define authoritative game state and actions
@@ -256,10 +258,12 @@ Check your manifest with
 card, test and capability gates together. `GET /api/games/conformance` reports
 the same result for every catalog entry once deployed.
 
-`npm run build:games` bundles the client and updates the manifest hash. Do not
-manually invent a hash or leave a placeholder. The homepage card is generated
-from `GET /api/games`; do not maintain a second card registry or edit
-`HomeScreen` for one game.
+Client bundling is an explicit per-game development operation for refreshing
+release artifacts. Copy the reviewed client output to
+`apps/browser-shell/public/games/<slug>/client.js`; deployment does not run this
+command. Do not manually invent a hash or leave a placeholder. The homepage
+card is generated from `GET /api/games`; do not maintain a second card registry
+or edit `HomeScreen` for one game.
 
 Use a description of implemented play, not planned features:
 
@@ -278,7 +282,8 @@ Otherwise current native registration requires all of the following:
 4. an import and catalog manifest/runtime entry in
    `services/session-service/src/catalog.ts`;
 5. matching `clientManifest('<name>')` hash and web asset path; and
-6. `client/manifest.json` plus a deployed `dist/client.js`.
+6. `client/manifest.json` plus
+  `apps/browser-shell/public/games/<name>/client.js`.
 
 The static `mcp-gateway` catalog is only the standalone gateway's fallback
 surface. Do not add an integrated game there as a substitute for session-service
@@ -307,12 +312,82 @@ For a new game:
 
 Do not create a custom MCP tool for each game action. Use the advertised generic
 Play Platform tools unless a reviewed contract change explicitly adds a new
-tool. Do not change the nine-tool contract, MCP protocol revision, or action
-catalog as part of ordinary game authoring.
+tool. The ten frozen participant tools, the MCP protocol revision and the
+action catalog are not yours to change as part of ordinary game authoring;
+express your game through runtime hooks (`describe`, `legalActions`,
+`describeDirectives`) instead.
 
 For MCP-based creation or registration, prefer the tool actually advertised by
 the server. The tool schema is authoritative; never infer an access token,
 filesystem path, runtime class, or operator scope from a tool name.
+
+### Describe your game for agents (ADR-012)
+
+Implement `describe` on your runtime. It returns the platform's shared
+description tree, which is how an agent learns an unfamiliar game in one call
+instead of probing it:
+
+- `entities` — the nouns in your state, with `statePath` into the snapshot;
+- `actions` — every action type, with a JSON Schema and a worked `example`;
+- `rules` — consequences your runtime applies on its own;
+- `phases` — which actions are legal when, and what moves between them;
+- `termination` — how a round or session ends and who wins;
+- `stateGuide` — the snapshot fields that actually drive decisions.
+
+The tree is descriptive only; `validateAction` stays the sole authority. Keep
+it in step with the rules — a test asserting that every described action type
+is one `validateAction` admits is cheap and catches drift (see
+`games/charades/test`).
+
+`describe` is optional. Omit it and the platform derives a tree from your
+snapshot's shape and labels it `completeness: 'derived'`, which is honest but
+much weaker: field names instead of game nouns, and no payload schemas.
+
+Also consider:
+
+- `legalActions(state, actor)` — action types this seat may submit right now.
+  It powers `play_game_legal_actions` and sharpens the derived tree.
+- `describeDirectives` / `applyDirective` — let a director add content, retune
+  parameters and control pacing mid-session (ADR-011). Give every directive
+  target a description, a schema and an example, and keep your game's
+  invariants in `applyDirective`: refuse a directive that would leave the game
+  unplayable rather than accepting it and breaking later.
+
+Agents also get `play_game_simulate_action`, which runs your `validateAction`
+and `applyAction` against a clone. Both must be free of side effects outside
+the state they return, or simulation will lie.
+
+### Background: VGDL and GVGAI
+
+The Video Game Description Language (VGDL) and the General Video Game AI
+Competition ([GVGAI](https://gaigresearch.github.io/projects/GVGAI), running
+since 2014 at QMUL's Game AI Research Group) are the research models the
+description tree and forward model are drawn from.
+
+- **VGDL** is a declarative grid-game description language: a small vocabulary
+  of objects, actors, interactions, win/lose goals, and scoring terms. One
+  compact description yields a playable level and a machine-readable statement
+  of what winning means.
+- **GVGAI** challenges agents to play hundreds of VGDL-derived games they have
+  never seen, competing across controller, player-move, planning, and
+  procedural-content-generation tracks. It is the standard benchmark for
+  general (non-game-specific) game-playing AI.
+
+Implications for authoring games here:
+
+- Games with a small grid/state vocabulary, explicit goals, and clear scoring
+  terms are the most AI-friendly designs. Prefer legible action vocabularies so
+  an agent can reason about them from authoritative state alone.
+- If a design's loop can be expressed declaratively (actors, interactions,
+  goals), record that vocabulary in the design brief; it doubles as test
+  documentation and as the substrate for future in-game AI.
+- An agent that can play a VGDL-like game unseen is the bar for calling a game
+  "agent-playable." A game that only humans can play should say so in its
+  `agentRoles` and brief.
+- Do not build a VGDL interpreter into the platform or invent a VGDL-flavored
+  MCP tool. Adopt the design discipline: declarative, goal-explicit,
+  generalist-playable. See the extended reference in
+  [`game-concepts/game-concepts-12202026.md`](game-concepts/game-concepts-12202026.md).
 
 ## 9. Add focused unit tests
 

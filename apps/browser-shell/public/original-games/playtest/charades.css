@@ -1,0 +1,35 @@
+@font-face{font-family:Press;src:url(../sherlock-hums/fonts/anton.woff2);font-display:swap}
+:root{--ink:#23176c;--bg:#eddaf4;--spot:#f7fd91;--dark:#1d1454;--alert:#b01640;--violet:#3929d4;--tile:var(--violet);--edge:var(--ink)}
+h1{font:clamp(81px,10vw,135px)/1.14 Press,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.028em;margin:2.5vh 0;color:var(--violet)}
+.layout{grid-template-columns:53% 1fr;gap:4vw}
+#people{grid-template-columns:repeat(4,1fr)}
+#people[data-count="2"],#people[data-count="3"]{grid-template-columns:repeat(3,1fr)}
+figure{aspect-ratio:1.55}
+figure:first-child,figure.actor{grid-column:1/-1;aspect-ratio:1.74}
+#people:has(.actor) figure:first-child:not(.actor){grid-column:auto;aspect-ratio:1.55}
+figure:not(.live){background:var(--violet) url(./charades.svg) center/cover}
+.actor figcaption{background:var(--spot)}
+#prompt{font-size:clamp(30px,3.6vw,51px);margin-top:20px}
+#guesser{display:flex;gap:6px;margin-top:15px}
+#guess{min-width:0;flex:1;background:white}
+#guesses{display:grid;gap:6px;margin-top:12px}
+#guesses>*{overflow-wrap:anywhere;text-align:left}
+#guesses button{background:var(--spot)}
+#guesses button:hover{background:var(--ink)}
+#pass{margin-top:10px}
+#next{width:100%;background:var(--violet);color:white;border-color:var(--violet)}
+#next:hover{color:var(--dark);background:var(--spot)}
+#edit{margin-top:10px;border:none;padding-inline:0;text-decoration:underline;text-underline-offset:4px}
+#edit:hover{background:none;color:var(--ink)}
+#custom p{font-size:14px;margin-top:10px}
+#deck{width:100%;resize:vertical;margin-top:12px;background:white}
+#custom .line{font-size:15px}
+#mix{min-height:auto;width:19px;height:19px;accent-color:var(--violet)}
+@media(max-width:760px){
+ h1{font-size:clamp(51px,14vw,87px);margin:14px 0}
+ .layout{grid-template-columns:1fr;gap:16px}
+ figure:first-child,figure.actor{aspect-ratio:1.95}
+ #prompt{font-size:clamp(27px,6.4vw,36px);margin-top:10px}
+ #rule{margin-top:8px}
+}
+

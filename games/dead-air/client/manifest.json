@@ -7,7 +7,7 @@
   "description": "Stop a hidden clock as close as possible to the announced time.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-19fcf6c473983fe00aff3051a12d23a4aa645f7545c102e6b7aca6fbd272630c"
+    "integrity": "sha256-80b173f8c660df2f93947f4b7a44bc9f67c24a9d4a271586f0673b0335bfc684"
   },
   "server": {
     "moduleId": "org.little-games.dead-air-runtime",

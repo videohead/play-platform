@@ -7,7 +7,7 @@
   "description": "Bid on living portraits with a budget that lasts eight lots.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-82b5ea3ceb57dd88a710e9f3dc8ce589f7c49c97d0fc4e9b88110b168ea97fe4"
+    "integrity": "sha256-a7dd15ca1775e4cddf2e5f96d10edac8a0b831d5fd292563f7b7005bdb22c451"
   },
   "server": {
     "moduleId": "org.little-games.face-value-runtime",

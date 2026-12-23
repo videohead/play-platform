@@ -8,7 +8,18 @@
  * MCP token, never from tool arguments.
  */
 import { z } from 'zod';
-import { GAME_CARD_DESCRIPTION_MAX, GAME_CARD_TITLE_MAX, MCP_TOOLS, type McpToolName } from '@play-platform/contracts';
+import {
+  DIRECTIVE_KINDS,
+  DIRECTIVE_TARGET_MAX,
+  GAME_CARD_DESCRIPTION_MAX,
+  GAME_CARD_TITLE_MAX,
+  MCP_TOOLS,
+  PERSONA_MAX_NAME,
+  type DirectiveSpec,
+  type GameDescription,
+  type GameDirective,
+  type McpToolName,
+} from '@play-platform/contracts';
 
 // ---------------------------------------------------------------------------
 // Bridge interface the gateway depends on (implemented by session service)
@@ -51,6 +62,25 @@ export interface PlatformBridge {
   // --- Dungeon-master surface: host-gated narrative control.
   dmBroadcast?(sessionId: string, participant: BridgeParticipant, message: string): Promise<{ delivered: boolean; error?: string }>;
   dmSetPhase?(sessionId: string, participant: BridgeParticipant, phase: string, note?: string): Promise<{ set: boolean; error?: string }>;
+  // --- Shared description tree and forward model (ADR-012).
+  describeGame?(sessionId: string, participant: BridgeParticipant): Promise<GameDescription>;
+  legalActions?(sessionId: string, participantId: string): Promise<{ reported: boolean; actions?: string[]; note?: string }>;
+  simulateAction?(input: { sessionId: string; participantId: string; actionType: string; payload: unknown }): Promise<unknown>;
+  // --- Live direction (ADR-011): mid-game content, parameters and pacing.
+  describeDirectives?(sessionId: string): Promise<{ gameId: string; gameInstanceId: string; directives: DirectiveSpec[] }>;
+  applyDirective?(sessionId: string, participant: BridgeParticipant, directive: Omit<GameDirective, 'issuedBy'>): Promise<{ applied: boolean; revision?: number; summary?: string; error?: { code: string; message: string } }>;
+  // --- Agentic seating: model-driven players added to a running session.
+  addAgentPlayer?(sessionId: string, input: { role: 'player' | 'observer'; persona?: { displayName: string; icon: string } }): Promise<{ participantId: string; role: string; error?: string }>;
+  listAgents?(sessionId: string): Promise<{ participantId: string; role: string; persona?: unknown }[]>;
+  /** Submits an action from a seated agent's own seat, not the caller's. */
+  submitAgentAction?(input: {
+    sessionId: string;
+    agentId: string;
+    actionId: string;
+    actionType: string;
+    payload: unknown;
+    expectedRevision?: number;
+  }): Promise<{ status: 'accepted' | 'rejected'; revision?: number; error?: { code: string; message: string; retryable: boolean } }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +93,14 @@ export const toolSchemas = {
   play_game_list: z.object({ sessionId: z.string().optional() }),
   play_game_get_capabilities: z.object({ sessionId: z.string() }),
   play_game_get_state: z.object({ sessionId: z.string(), sinceRevision: z.number().int().optional() }),
+  play_game_describe: z.object({ sessionId: z.string() }),
+  play_game_legal_actions: z.object({ sessionId: z.string(), agentId: z.string().optional() }),
+  play_game_simulate_action: z.object({
+    sessionId: z.string(),
+    actionType: z.string(),
+    payload: z.unknown(),
+    agentId: z.string().optional(),
+  }),
   play_game_submit_action: z.object({
     sessionId: z.string(),
     gameInstanceId: z.string(),
@@ -89,6 +127,31 @@ export const toolSchemas = {
   // Dungeon-master tools (host-gated narrative control).
   play_dm_broadcast: z.object({ sessionId: z.string(), message: z.string().max(2000) }),
   play_dm_set_phase: z.object({ sessionId: z.string(), phase: z.string().min(1).max(64), note: z.string().max(500).optional() }),
+  // Live direction (ADR-011).
+  play_director_describe: z.object({ sessionId: z.string() }),
+  play_director_apply: z.object({
+    sessionId: z.string(),
+    kind: z.enum(DIRECTIVE_KINDS),
+    target: z.string().min(1).max(DIRECTIVE_TARGET_MAX),
+    value: z.unknown().optional(),
+    reason: z.string().max(500).optional(),
+  }),
+  // Agentic seating.
+  play_agent_add_player: z.object({
+    sessionId: z.string(),
+    role: z.enum(['player', 'observer']).default('player'),
+    displayName: z.string().min(1).max(PERSONA_MAX_NAME).optional(),
+    icon: z.string().max(64).optional(),
+  }),
+  play_agent_list: z.object({ sessionId: z.string() }),
+  play_agent_act: z.object({
+    sessionId: z.string(),
+    agentId: z.string(),
+    actionId: z.string(),
+    actionType: z.string(),
+    payload: z.unknown(),
+    expectedRevision: z.number().int().optional(),
+  }),
 } as const satisfies Record<McpToolName, z.ZodTypeAny>;
 
 /**
@@ -103,6 +166,12 @@ const TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   play_game_list: 'List published games with their versions and the agent roles each accepts.',
   play_game_get_capabilities: 'Read the active game manifest: rendering, transports, agent roles and player limits.',
   play_game_get_state: 'Read the authoritative snapshot, optionally only changes after sinceRevision.',
+  play_game_describe:
+    'Learn an unfamiliar game in one call. Returns the shared description tree: entities in state, the action vocabulary with payload schemas and examples, rules the runtime applies on its own, phases, termination conditions and any live-direction targets. Read `completeness` to see whether the game documented itself or the platform derived the tree.',
+  play_game_legal_actions:
+    'List the action types a seat may submit from the current position. Reports `reported:false` when the game does not implement this, in which case use the phases section of play_game_describe.',
+  play_game_simulate_action:
+    'Try an action against a copy of the live game and see whether it would be accepted and what state it would produce. Changes nothing and advances no revision. Use it to check a move before play_game_submit_action.',
   play_game_submit_action: 'Submit one game action for server validation. Identity comes from the token; actionId makes retries idempotent.',
   play_agent_send_message: 'Send participant-visible text to the session, or a private note to the orchestrator. Never changes game state.',
   play_orchestrator_propose_event: 'Propose a game event for the host to accept or refuse. Proposing is not applying.',
@@ -116,6 +185,15 @@ const TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   play_admin_kick_participant: 'Revoke a participant token and drop its connection. The host cannot be kicked.',
   play_dm_broadcast: 'Narrate to every participant as dungeon master. Delivery only; authoritative state is unchanged.',
   play_dm_set_phase: 'Announce a narrative phase label with an optional note. Does not advance game rules.',
+  play_director_describe:
+    'Discover what the live game accepts mid-round: content pools to add questions, scenarios, courses or story beats to, tunable parameters and pacing controls. Each entry carries a JSON schema and a ready-to-send example. Call this before directing an unfamiliar game.',
+  play_director_apply:
+    'Change the running game: add or remove content, set a parameter, or issue a pacing control. Applies to authoritative state and advances the revision, so every client sees it immediately. Targets must come from play_director_describe.',
+  play_agent_add_player:
+    'Seat a new model-driven participant in a live session and return its agentId. The game decides whether agents may play or only observe; capacity rules are the same as for humans.',
+  play_agent_list: 'List the agent participants currently seated in a session with their roles and personas.',
+  play_agent_act:
+    'Submit one action from a seated agent returned by play_agent_add_player. The action is attributed to that agent, not to the calling token, so several agents can play one session independently.',
 };
 
 export const TOOL_DEFINITIONS = MCP_TOOLS.map((t) => ({
@@ -214,6 +292,26 @@ export async function callTool(bridge: PlatformBridge, name: McpToolName, rawArg
       requireScope(participant, 'game.state.read');
       return bridge.getState(args['sessionId'] as string, args['sinceRevision'] as number | undefined);
     }
+    case 'play_game_describe': {
+      requireScope(participant, 'game.rules.read');
+      if (!bridge.describeGame) throw new ToolError('not_wired', 'Game description is not configured.');
+      return bridge.describeGame(args['sessionId'] as string, participant);
+    }
+    case 'play_game_legal_actions': {
+      requireScope(participant, 'game.rules.read');
+      if (!bridge.legalActions) throw new ToolError('not_wired', 'Legal actions are not configured.');
+      return bridge.legalActions(args['sessionId'] as string, (args['agentId'] as string | undefined) ?? participant.participantId);
+    }
+    case 'play_game_simulate_action': {
+      requireScope(participant, 'game.state.read');
+      if (!bridge.simulateAction) throw new ToolError('not_wired', 'Simulation is not configured.');
+      return bridge.simulateAction({
+        sessionId: args['sessionId'] as string,
+        participantId: (args['agentId'] as string | undefined) ?? participant.participantId,
+        actionType: args['actionType'] as string,
+        payload: args['payload'],
+      });
+    }
     case 'play_game_submit_action': {
       requireScope(participant, 'game.action.submit');
       return bridge.submitAction({
@@ -301,6 +399,61 @@ export async function callTool(bridge: PlatformBridge, name: McpToolName, rawArg
       const result = await bridge.dmSetPhase(args['sessionId'] as string, participant, args['phase'] as string, args['note'] as string | undefined);
       if (result.error) throw new ToolError('dm_failed', result.error);
       return { set: result.set };
+    }
+    // --- Live direction: operator-gated changes to a running game. ---
+    case 'play_director_describe': {
+      requireScope(participant, 'game.direct');
+      if (!bridge.describeDirectives) throw new ToolError('not_wired', 'Direction is not configured.');
+      const described = await bridge.describeDirectives(args['sessionId'] as string);
+      if (described.directives.length === 0) {
+        // An empty list is a real answer, but a bare [] reads as a failure to
+        // a model, so say plainly that the game opted out.
+        return { ...described, note: `${described.gameId} declares no live direction targets.` };
+      }
+      return described;
+    }
+    case 'play_director_apply': {
+      requireScope(participant, 'game.direct');
+      if (!bridge.applyDirective) throw new ToolError('not_wired', 'Direction is not configured.');
+      const result = await bridge.applyDirective(args['sessionId'] as string, participant, {
+        kind: args['kind'] as GameDirective['kind'],
+        target: args['target'] as string,
+        ...(args['value'] !== undefined ? { value: args['value'] } : {}),
+        ...(args['reason'] !== undefined ? { reason: args['reason'] as string } : {}),
+      });
+      if (!result.applied) {
+        throw new ToolError(result.error?.code ?? 'directive_rejected', result.error?.message ?? 'The game refused the directive.');
+      }
+      return { applied: true, revision: result.revision, ...(result.summary ? { summary: result.summary } : {}) };
+    }
+    // --- Agentic seating. ---
+    case 'play_agent_add_player': {
+      requireScope(participant, 'game.agents.manage');
+      if (!bridge.addAgentPlayer) throw new ToolError('not_wired', 'Agent seating is not configured.');
+      const displayName = args['displayName'] as string | undefined;
+      const result = await bridge.addAgentPlayer(args['sessionId'] as string, {
+        role: (args['role'] ?? 'player') as 'player' | 'observer',
+        ...(displayName ? { persona: { displayName, icon: (args['icon'] as string | undefined) ?? '' } } : {}),
+      });
+      if (result.error) throw new ToolError('agent_seat_failed', result.error);
+      return { agentId: result.participantId, role: result.role };
+    }
+    case 'play_agent_list': {
+      requireScope(participant, 'game.agents.manage');
+      if (!bridge.listAgents) throw new ToolError('not_wired', 'Agent seating is not configured.');
+      return { agents: await bridge.listAgents(args['sessionId'] as string) };
+    }
+    case 'play_agent_act': {
+      requireScope(participant, 'game.agents.manage');
+      if (!bridge.submitAgentAction) throw new ToolError('not_wired', 'Agent seating is not configured.');
+      return bridge.submitAgentAction({
+        sessionId: args['sessionId'] as string,
+        agentId: args['agentId'] as string,
+        actionId: args['actionId'] as string,
+        actionType: args['actionType'] as string,
+        payload: args['payload'],
+        ...(args['expectedRevision'] !== undefined ? { expectedRevision: args['expectedRevision'] as number } : {}),
+      });
     }
     default:
       throw new ToolError('unknown_tool', `Unknown tool: ${name}`);

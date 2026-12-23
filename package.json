@@ -19,10 +19,9 @@
     "games/*"
   ],
   "scripts": {
-    "build": "tsc -b packages/contracts packages/game-runtime packages/game-sdk services/session-service services/mcp-gateway games/movement games/graphogram && npm run build:games",
+    "build": "tsc -b packages/contracts packages/game-runtime packages/game-sdk services/session-service services/mcp-gateway games/movement games/graphogram",
     "build:games": "node scripts/build-games.mjs",
     "game:init": "node scripts/create-game.mjs",
-    "test:little-games": "node --test scripts/little-games.test.mjs && npm test --prefix vendor/gamebrain",
     "test:gameplay": "node scripts/native-gameplay.browser.mjs",
     "test:games": "node scripts/native-gameplay.browser.mjs --all",
     "test:game-cards": "node scripts/game-cards.browser.mjs",

@@ -1,0 +1,30 @@
+{
+  "manifestVersion": "0.1.0",
+  "id": "org.play.pocket-arena",
+  "version": "0.1.0",
+  "sdkRange": ">=0.1.0 <0.2.0",
+  "title": "Pocket Arena",
+  "description": "Fast top-down arena battles: dodge, grab power-ups, score eliminations, rematch.",
+  "client": {
+    "entrypoint": "./client.js",
+    "integrity": "sha256-PLACEHOLDER"
+  },
+  "server": {
+    "moduleId": "org.play.pocket-arena-runtime",
+    "version": "0.1.0"
+  },
+  "players": {
+    "min": 2,
+    "max": 8
+  },
+  "capabilities": {
+    "rendering": ["canvas2d"],
+    "transports": ["authoritative-ws"],
+    "agentRoles": ["player", "observer"]
+  },
+  "tests": {
+    "gameplay": "pocket-arena",
+    "unit": "games/pocket-arena/dist/test/game.test.js",
+    "players": 2
+  }
+}

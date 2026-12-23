@@ -5,6 +5,10 @@ applyTo: "games/**,scripts/native-gameplay.browser.mjs,services/session-service/
 Follow [the game authoring playbook](../game-authoring.md) when creating or
 porting a native Play Platform game.
 
+Follow [the game design UI refresh playbook](../game-design-ui-refresh.md)
+when restyling an existing native game. Keep the runtime, help copy, and
+Playwright control names; replace only the plugin presentation.
+
 - Prefer an advertised MCP game-creation tool. If none is available, use
   `scripts/create-game.mjs`; do not hand-copy the movement starter.
 - Model a new native implementation on an existing native `games/*` runtime,

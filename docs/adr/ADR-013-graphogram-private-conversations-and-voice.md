@@ -1,0 +1,9 @@
+# ADR-013: Graphogram Conversations and Voice Permissions
+
+Graphogram character requests use a participant-authenticated, game-instance-bound HTTP endpoint, separate from authoritative game snapshots. The gateway supplies original character prompts and calls its configured model without tools. Conversation memory is opt-in and browser-local; request history is never fanned out to other participants. Provider credentials stay server-side.
+
+Voice destinations are directional, publisher-owned authoritative state. The shell applies LiveKit track subscription permissions: video is shared, while microphone tracks are granted only to the publisher's selected recipients. New tracks deny subscriptions until explicitly allowed. A public-to-private game transition unpublishes the microphone and requires the user to enable it again. A listener cannot gain audio by modifying its own route or local playback volume. The publisher controls its own disclosure; this is not protection against a sender deliberately granting additional recipients.
+
+Camera segmentation is local compositing using the existing cutout model, not a privacy filter on the transmitted camera track. Disposal releases processing only, preserving session-owned media. Existing private sessions retain their current runtime until switched or recreated.
+
+Acceptance requires three real LiveKit participants: recipient receives audio, excluded listener cannot subscribe even after an explicit subscription request, revocation removes audio, republication remains private, and switching games preserves camera tracks. Character requests require membership, active Graphogram instance, bounded input and concurrency, no tool calls, and cancellation on game disposal.

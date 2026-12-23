@@ -178,6 +178,59 @@
 ### Safety and robustness
 Validate messages and permissions, rate-limit events, use short-lived TURN credentials, handle host departure, and clean up plugin resources. Treat camera/mic/motion as optional permissions; avoid uploading raw media unnecessarily.
 
+## Reference: VGDL and GVGAI as aspirational in-game AI
+
+The Video Game Description Language (VGDL) and the General Video Game AI
+Competition ([GVGAI](https://gaigresearch.github.io/projects/GVGAI)) define
+the most credible existing path toward AI playing games themselves, rather
+than AI only building or narrating games.
+
+**What VGDL is.** VGDL is a declarative language for describing grid-based
+video games. A game is expressed as a small set of primitives: sprite types,
+actors, terrain, interactions (push, collect, teleport, transform), win/lose
+goals, and scoring terms. A single description file is enough to generate a
+playable level plus a machine-readable definition of success. VGDL games are
+deliberately small and legible: Sokoban-style pushing, collection, chase, and
+escape patterns.
+
+**What GVGAI is.** GVGAI is a competition series (2014 onward, led by Diego
+Perez Liebana, with Julian Togelius, Ahmed Khalifa, and others at QMUL) in
+which AI agents must play hundreds of VGDL-derived games they have never
+seen. Tracks include:
+
+- **Controller track** — full real-time control of an agent playing a game;
+- **Player-move (move-selection) track** — choose among a small set of
+  scripted moves, the easiest entry point for an LLM-style agent;
+- **Planning and procedural-content tracks** — plan actions against a known
+  model or generate games that stress-test AI;
+- **Learning and game-description tracks** — improve play from experience or
+  from game descriptions.
+
+Recurring findings: generalist agents that win across many VGDL games
+reliably beat bespoke per-game heuristics, and agents that understand a
+compact declarative description of the game outperform ones that only see
+pixels.
+
+**Implications for the concepts above.** Treat these as design targets:
+
+1. **Design for generalist agents.** Prefer games whose state fits a small,
+   stable vocabulary — actors on a grid, explicit goals, explicit scoring —
+   even when the presentation is rich. Concepts like Pocket Arena, TagVerse,
+   and Chaos Controller are natural VGDL neighbors (arena, chase,
+   interaction-modifier patterns) and should keep action vocabularies small
+   and self-describing.
+2. **Make the goal machine-readable.** A concept whose win/lose condition can
+   be stated in a sentence or two is AI-addressable; document that statement
+   in the design brief alongside the loop.
+3. **Sequence AI depth by track difficulty.** Human players first, then
+   observer agents, then player-move-style agent play (GVGAI's easiest
+   track), then full in-game AI opponents as the aspirational end state.
+   An in-game NPC or rival that plays by the same server-validated action
+   path a human uses is the GVGAI-endorsed shape for "AI in the game."
+4. **Do not build a VGDL interpreter.** Adopt the discipline, not the
+   engine: declarative, goal-explicit game descriptions and action spaces an
+   unseen agent could reason about from authoritative state alone.
+
 ## Agent implementation guidance
 
 - Build platform contracts before game-specific code.

@@ -4,6 +4,9 @@
 ## Identity and lifecycle
 `sessionId` persistent, `mediaRoomId` persistent, `gameInstanceId` replaceable. Plugin lifecycle: initialize -> start -> pause/resume -> stop -> dispose. Dispose must be idempotent and release listeners, timers, renderers and game-specific RTC connections, not session media.
 
+### Host takeover
+`POST /api/session/:sessionId/host` accepts `{token}` containing the caller's own participant token. Only an authenticated human player or current host in that session may call it. The operation serializes with public-room membership changes, promotes the caller, demotes any previous host to player, and broadcasts `session.participants.changed`. Repeated requests by the current host are idempotent. It returns `{participantId, role: "host"}`; invalid/revoked/cross-session credentials, observers and agents are rejected. It does not change game state, session/media/instance IDs, or media connections. Existing WebSocket messages and their version are unchanged. See [ADR-013](adr/ADR-013-participant-host-takeover.md).
+
 ## Plugin manifest example
 Publication additionally requires a homepage Game Card: nonblank single-line
 `title` (at most 80 characters) and `description` (at most 240 characters), plus
@@ -53,8 +56,19 @@ Use MCP Streamable HTTP `/mcp`, authenticated; MCP protocol revision independent
 
 Observer cannot mutate. Orchestrator game switching requires host approval by default. Game action schemas are discoverable but still server validated. Deny arbitrary execution, secret access and privilege escalation.
 
+### Participant additions after 0.1.0
+The ten tools above are frozen: nothing may be removed, renamed or reordered. These read-only additions are participant-scoped because understanding a game is not an administrative act (ADR-012). `packages/contracts/test` asserts this list explicitly so the participant catalog cannot grow by accident.
+
+| Tool | Scope | Arguments |
+|---|---|---|
+| play_game_describe | game.rules.read | sessionId |
+| play_game_legal_actions | game.rules.read | sessionId, agentId? |
+| play_game_simulate_action | game.state.read | sessionId, actionType, payload, agentId? |
+
+`play_game_describe` returns the shared description tree (entities, actions with payload schemas, rules, phases, termination), derived from the snapshot and labelled `completeness` when a game declares none. `play_game_simulate_action` runs an action against a clone and changes nothing.
+
 ### Operator-scoped additions
-The ten tools above are frozen. Authoring, administration and dungeon-mastering are additive and reach only tokens carrying the operator credential (`OPERATOR_SCOPES`); no participant role holds `game.admin`, and only a host holds the `game.dm.*` scopes.
+Authoring, administration, dungeon-mastering, live direction and agent seating are additive and reach only tokens carrying the operator credential (`OPERATOR_SCOPES`); no participant role holds `game.admin`, and only a host holds the `game.dm.*` scopes.
 
 | Tool | Scope | Arguments |
 |---|---|---|
@@ -67,6 +81,13 @@ The ten tools above are frozen. Authoring, administration and dungeon-mastering 
 | play_admin_kick_participant | game.admin | sessionId, participantId |
 | play_dm_broadcast | game.dm.broadcast | sessionId, message |
 | play_dm_set_phase | game.dm.phase | sessionId, phase, note? |
+| play_director_describe | game.direct | sessionId |
+| play_director_apply | game.direct | sessionId, kind, target, value?, reason? |
+| play_agent_add_player | game.agents.manage | sessionId, role, displayName?, icon? |
+| play_agent_list | game.agents.manage | sessionId |
+| play_agent_act | game.agents.manage | sessionId, agentId, actionId, actionType, payload, expectedRevision? |
+
+Direction changes authoritative state and advances the revision; targets come from `play_director_describe` and are refused unless the game declares them (ADR-011). Seated agents act from their own seat, never the caller's.
 
 The same catalog is also served as OpenAI function tools at `/v1/chat/completions`, `/v1/models` and `/v1/tools`, filtered to the caller's scopes and executed through the identical tool implementations. See [Game Registration SDK and API](game-registration.md#agent-surfaces).
 

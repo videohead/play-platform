@@ -5,17 +5,24 @@
  */
 import { createHash, randomBytes, createHmac } from 'node:crypto';
 import {
+  type ActionContext,
+  type DirectiveSpec,
   type Envelope,
+  type GameDescription,
+  type GameDirective,
   type ParticipantRole,
   type Persona,
+  type SessionNotice,
   SCOPE_BY_ROLE,
+  SESSION_NOTICE_MESSAGE_MAX,
   type GameAction,
   RuntimeActionError,
   SESSION_ERROR_CODES as SE,
   validatePersona,
 } from '@play-platform/contracts';
-import { AuthoritativeRuntime } from '@play-platform/game-runtime';
+import { AuthoritativeRuntime, type DirectiveOutcome, type SimulationResult } from '@play-platform/game-runtime';
 import { GameCatalog } from './catalog.js';
+import { buildDescription } from './describe.js';
 import {
   type DurableStore,
   type EphemeralStore,
@@ -60,6 +67,9 @@ export class SessionManager {
   private runtimes = new Map<string, AuthoritativeRuntime<unknown>>();
   private pendingSwitches = new Map<string, PendingSwitch>();
   private gameClocks = new Map<string, ReturnType<typeof setInterval>>();
+  private publicRooms = new Map<string, string>();
+  private lobbyQueues = new Map<string, Promise<unknown>>();
+  private disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /**
    * Swap the game catalog at runtime (file-registered games, no rebuild).
@@ -120,11 +130,11 @@ export class SessionManager {
 
   private iceServers(): { urls: string[]; username?: string; credential?: string }[] {
     const username = `${Math.floor(Date.now() / 1000) + 24 * 3600}`;
-    const credential = createHmac('sha256', this.cfg.turnAuthSecret).update(username).digest('hex');
+    const credential = createHmac('sha1', this.cfg.turnAuthSecret).update(username).digest('base64');
     return [
       { urls: this.cfg.stunUrls },
       {
-        urls: [`turn:${this.cfg.turnHost}:3478`, `turns:${this.cfg.turnHost}:5349`],
+        urls: [`turn:${this.cfg.turnHost}:3478?transport=udp`, `turn:${this.cfg.turnHost}:3478?transport=tcp`],
         username,
         credential,
       },
@@ -143,6 +153,121 @@ export class SessionManager {
   }
 
   // -- lifecycle --------------------------------------------------------------
+  private async inLobbyQueue<T>(gameId: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.lobbyQueues.get(gameId) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(work);
+    this.lobbyQueues.set(gameId, next);
+    try { return await next; }
+    finally { if (this.lobbyQueues.get(gameId) === next) this.lobbyQueues.delete(gameId); }
+  }
+
+  async assumeHost(sessionId: string, token: string): Promise<{ participantId: string; role: 'host' }> {
+    const publicGameId = [...this.publicRooms].find(([, roomId]) => roomId === sessionId)?.[0];
+    return this.inLobbyQueue(publicGameId ?? sessionId, async () => {
+      const session = await this.durable.getSession(sessionId);
+      if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+      const requester = await this.authenticate(sessionId, token);
+      if (!requester || requester.kind !== 'human' || (requester.role !== 'player' && requester.role !== 'host')) {
+        throw new ManagerError(SE.unauthorized, 'Only joined human players can assume host.', false);
+      }
+      const participants = await this.durable.listParticipants(sessionId);
+      for (const participant of participants) {
+        if (participant.role === 'host' && participant.participantId !== requester.participantId) {
+          participant.role = 'player';
+          await this.durable.addParticipant(participant);
+        }
+      }
+      requester.role = 'host';
+      await this.durable.addParticipant(requester);
+      session.hostParticipantId = requester.participantId;
+      await this.participantsChanged(sessionId);
+      return { participantId: requester.participantId, role: 'host' };
+    });
+  }
+
+  async listPublicRooms(): Promise<{ gameId: string; players: number; maxPlayers: number }[]> {
+    return Promise.all(this.catalog.list().map(async manifest => ({
+      gameId: manifest.id,
+      players: this.publicRooms.has(manifest.id)
+        ? (await this.durable.listParticipants(this.publicRooms.get(manifest.id)!)).length : 0,
+      maxPlayers: manifest.players.max,
+    })));
+  }
+
+  async joinPublicRoom(gameId: string, options: { token?: string; persona?: unknown } = {}): Promise<JoinedSession & { sessionId: string }> {
+    if (!this.catalog.get(gameId)) throw new ManagerError(SE.gameNotFound, 'Game not found.', false);
+    if (options.persona !== undefined) {
+      const checked = validatePersona(options.persona);
+      if (!checked.ok) throw new ManagerError(SE.unauthorized, checked.error, false);
+    }
+    return this.inLobbyQueue(gameId, async () => {
+      let sessionId = this.publicRooms.get(gameId);
+      if (sessionId && !await this.durable.getSession(sessionId)) {
+        this.publicRooms.delete(gameId);
+        sessionId = undefined;
+      }
+      if (!sessionId) {
+        const created = await this.createSession(gameId);
+        sessionId = created.session.sessionId;
+        this.publicRooms.set(gameId, sessionId);
+        const joined = await this.join(sessionId, { token: created.host.token, persona: options.persona });
+        return { ...joined, sessionId };
+      }
+      if (options.token && await this.authenticate(sessionId, options.token)) {
+        return { ...await this.join(sessionId, { token: options.token, persona: options.persona }), sessionId };
+      }
+      const inviteToken = randomBytes(12).toString('hex');
+      await this.durable.addInvite(sessionId, inviteToken, 'player', 1);
+      try {
+        return { ...await this.join(sessionId, { inviteToken, persona: options.persona }), sessionId };
+      } finally {
+        (await this.durable.getSession(sessionId))?.inviteTokens.delete(inviteToken);
+      }
+    });
+  }
+
+  schedulePublicDisconnect(sessionId: string, participantId: string): void {
+    if (![...this.publicRooms.values()].includes(sessionId)) return;
+    clearTimeout(this.disconnectTimers.get(participantId));
+    const timer = setTimeout(() => {
+      this.disconnectTimers.delete(participantId);
+      void this.leavePublicRoom(sessionId, participantId).catch(() => {});
+    }, 15_000);
+    timer.unref();
+    this.disconnectTimers.set(participantId, timer);
+  }
+
+  async leavePublicRoom(sessionId: string, participantId: string): Promise<void> {
+    const gameId = [...this.publicRooms].find(([, roomId]) => roomId === sessionId)?.[0];
+    if (!gameId) throw new ManagerError(SE.sessionNotFound, 'Public room not found.', false);
+    await this.inLobbyQueue(gameId, async () => {
+      const participant = await this.durable.getParticipant(participantId);
+      if (!participant || participant.sessionId !== sessionId) return;
+      clearTimeout(this.disconnectTimers.get(participantId));
+      this.disconnectTimers.delete(participantId);
+      await this.leave(sessionId, participantId);
+      await this.durable.removeParticipant(participantId);
+      const remaining = await this.durable.listParticipants(sessionId);
+      const session = await this.durable.getSession(sessionId);
+      if (!remaining.length) {
+        clearInterval(this.gameClocks.get(sessionId));
+        this.gameClocks.delete(sessionId);
+        if (session) await this.runtimes.get(sessionId)?.retireInstance(session.gameInstanceId);
+        this.runtimes.delete(sessionId);
+        await this.durable.removeSession(sessionId);
+        if (this.publicRooms.get(gameId) === sessionId) this.publicRooms.delete(gameId);
+      } else {
+        if (participant.role === 'host') {
+          const nextHost = remaining.find(member => member.kind === 'human') ?? remaining[0]!;
+          nextHost.role = 'host';
+          await this.durable.addParticipant(nextHost);
+          if (session) session.hostParticipantId = nextHost.participantId;
+        }
+        await this.participantsChanged(sessionId);
+      }
+    });
+  }
+
   async createSession(startGameId?: string): Promise<{ session: SessionRecord; host: JoinedSession; inviteToken: string }> {
     const hostToken = randomBytes(24).toString('hex');
     const hostParticipantId = newId('par');
@@ -221,6 +346,8 @@ export class SessionManager {
       if (await this.ephemeral.isTokenRevoked(hash)) throw new ManagerError(SE.unauthorized, 'Token revoked.', false);
       const existing = await this.findByTokenHash(sessionId, hash);
       if (!existing) throw new ManagerError(SE.unauthorized, 'Unknown participant token.', false);
+      clearTimeout(this.disconnectTimers.get(existing.participantId));
+      this.disconnectTimers.delete(existing.participantId);
       // Re-login: update the persona if the client sent a valid one.
       if (presented.persona !== undefined) {
         const checked = validatePersona(presented.persona);
@@ -249,7 +376,16 @@ export class SessionManager {
       const consumed = await this.durable.consumeInvite(sessionId, presented.inviteToken);
       if (consumed === undefined) throw new ManagerError(SE.unauthorized, 'Invalid or exhausted invite token.', false);
       const candidateId = newId('par');
-      role = kind === 'agent' ? 'observer' : (presented.requestedRole ?? 'player');
+      if (kind === 'agent') {
+        // An agent takes the seat its game actually admits. Games declare
+        // `capabilities.agentRoles`, so a game that wants humans-only players
+        // still gets observer-only agents without a special case here.
+        const wanted = presented.requestedRole ?? 'observer';
+        const admitted = active?.manifest.capabilities.agentRoles ?? ['observer'];
+        role = wanted !== 'host' && admitted.includes(wanted) ? wanted : 'observer';
+      } else {
+        role = presented.requestedRole ?? 'player';
+      }
       if (role === 'host') role = 'player'; // hosts are never invite-granted
       const sessionForToken = await this.durable.getSession(sessionId);
       const { token, hash } = this.mintParticipantToken(sessionId, candidateId, sessionForToken?.mediaRoomId ?? sessionId);
@@ -267,6 +403,160 @@ export class SessionManager {
     }
 
     throw new ManagerError(SE.unauthorized, 'Join requires a participant token or invite token.', false);
+  }
+
+  /**
+   * Seats a model-driven participant in a live session (ADR-011).
+   *
+   * An orchestrator has no invite link, so the manager mints a single-use one
+   * and redeems it immediately. Going through `join` rather than writing a
+   * participant directly is deliberate: capacity, agent-role admission and
+   * persona validation then apply to agents exactly as they do to humans.
+   */
+  async addAgent(sessionId: string, options: { requestedRole?: ParticipantRole; persona?: unknown } = {}): Promise<JoinedSession> {
+    const session = await this.durable.getSession(sessionId);
+    if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+    const requested = options.requestedRole ?? 'player';
+    if (requested === 'host') throw new ManagerError(SE.unauthorized, 'Agents are never seated as host.', false);
+    const admitted = this.catalog.get(session.currentGameId)?.manifest.capabilities.agentRoles ?? [];
+    if (!admitted.includes(requested)) {
+      throw new ManagerError(SE.switchNotAllowed, `${session.currentGameId} does not admit agents as ${requested}.`, false);
+    }
+    const inviteToken = randomBytes(12).toString('hex');
+    await this.durable.addInvite(sessionId, inviteToken, requested, 1);
+    const joined = await this.join(sessionId, {
+      inviteToken,
+      kind: 'agent',
+      requestedRole: requested,
+      ...(options.persona !== undefined ? { persona: options.persona } : {}),
+    });
+    await this.participantsChanged(sessionId);
+    return joined;
+  }
+
+  // -- shared description tree and forward model (ADR-012) --------------------
+
+  /**
+   * The session's current game explained in the platform's one tree shape.
+   * Assembled from what the game declared plus what the platform can derive,
+   * so every game answers rather than only the documented ones.
+   */
+  async describeGame(sessionId: string, participant?: ParticipantRecord): Promise<GameDescription> {
+    const session = await this.durable.getSession(sessionId);
+    if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+    const entry = this.catalog.get(session.currentGameId);
+    if (!entry) throw new ManagerError(SE.gameNotFound, 'No catalog entry for the current game.', false);
+    const rt = this.runtimeFor(session);
+    const actor = participant ? this.actorContext(session, participant) : undefined;
+    const [declared, snapshot, directives, legalActions] = await Promise.all([
+      rt.describe(session.gameInstanceId),
+      rt.snapshotFor(session.gameInstanceId).catch(() => undefined),
+      rt.describeDirectives(session.gameInstanceId),
+      actor ? rt.legalActions(session.gameInstanceId, actor) : Promise.resolve(undefined),
+    ]);
+    return buildDescription({
+      manifest: entry.manifest,
+      ...(declared ? { declared } : {}),
+      ...(snapshot ? { snapshotState: snapshot.state } : {}),
+      ...(directives.length > 0 ? { directives } : {}),
+      ...(legalActions ? { legalActions } : {}),
+    });
+  }
+
+  /**
+   * Forward-model probe: reports what an action would do without doing it.
+   * Nothing is fanned out, because from the session's point of view nothing
+   * happened.
+   */
+  async simulateAction(sessionId: string, participant: ParticipantRecord, gameInstanceId: string, action: GameAction): Promise<SimulationResult> {
+    if (participant.sessionId !== sessionId) throw new ManagerError(SE.unauthorized, 'Participant belongs to another session.', false);
+    const session = await this.durable.getSession(sessionId);
+    if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+    const target = gameInstanceId || session.gameInstanceId;
+    if (target !== session.gameInstanceId) {
+      throw new ManagerError(SE.epochFenced, 'Game instance no longer active.', false);
+    }
+    const rt = this.runtimeFor(session);
+    return rt.simulate(target, this.actorContext(session, participant), action);
+  }
+
+  /** Action types legal for this participant right now, when reported. */
+  async legalActions(sessionId: string, participant: ParticipantRecord): Promise<string[] | undefined> {
+    const session = await this.durable.getSession(sessionId);
+    if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+    const rt = this.runtimeFor(session);
+    return rt.legalActions(session.gameInstanceId, this.actorContext(session, participant));
+  }
+
+  private actorContext(session: SessionRecord, participant: ParticipantRecord): ActionContext {
+    return {
+      sessionId: session.sessionId,
+      gameInstanceId: session.gameInstanceId,
+      actorId: participant.participantId,
+      actorKind: participant.kind,
+      grantedScopes: SCOPE_BY_ROLE[participant.role],
+    };
+  }
+
+  // -- live direction (ADR-011) ----------------------------------------------
+
+  /** What the session's current game accepts mid-round; [] when undirectable. */
+  async describeDirectives(sessionId: string): Promise<{ gameId: string; gameInstanceId: string; directives: DirectiveSpec[] }> {
+    const session = await this.durable.getSession(sessionId);
+    if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+    const rt = this.runtimeFor(session);
+    return {
+      gameId: session.currentGameId,
+      gameInstanceId: session.gameInstanceId,
+      directives: await rt.describeDirectives(session.gameInstanceId),
+    };
+  }
+
+  /**
+   * Applies one directive and republishes state. Directives advance the same
+   * revision counter as actions, so a client that just submitted with
+   * `expectedRevision` sees a normal stale-revision retry rather than a
+   * silently diverged board.
+   */
+  async applyDirective(sessionId: string, directive: GameDirective): Promise<DirectiveOutcome> {
+    const session = await this.durable.getSession(sessionId);
+    if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
+    const rt = this.runtimeFor(session);
+    const outcome = await rt.applyDirective(session.gameInstanceId, directive);
+    if (!outcome.applied) return outcome;
+
+    if (this.catalog.get(session.currentGameId)?.runtime.snapshotForPlayer) {
+      await this.publishPrivateSnapshots(sessionId);
+    } else if (outcome.snapshot) {
+      const envelope: Envelope = {
+        protocol: 'play.session',
+        protocolVersion: '0.1.0',
+        type: 'game.state.snapshot',
+        messageId: newId('msg'),
+        sessionId,
+        payload: outcome.snapshot,
+      };
+      this.ephemeral.fanout(sessionId, JSON.stringify(envelope));
+    }
+
+    // Players deserve to know the game changed under them, so a direction is
+    // also narrated. Delivery failure never unwinds an applied directive.
+    const notice: SessionNotice = {
+      kind: 'dm-broadcast',
+      from: directive.issuedBy,
+      fromRole: 'host',
+      message: (outcome.summary ?? `${directive.kind} ${directive.target}`).slice(0, SESSION_NOTICE_MESSAGE_MAX),
+      at: new Date().toISOString(),
+    };
+    this.ephemeral.fanout(sessionId, JSON.stringify({
+      protocol: 'play.session',
+      protocolVersion: '0.1.0',
+      type: 'session.notice',
+      messageId: newId('msg'),
+      sessionId,
+      payload: notice,
+    } satisfies Envelope));
+    return outcome;
   }
 
   private async findByTokenHash(sessionId: string, hash: string): Promise<ParticipantRecord | undefined> {
@@ -389,6 +679,9 @@ export class SessionManager {
   // -- game switching (prepare/commit/abort with epoch fencing) ---------------
   async requestSwitch(sessionId: string, requester: ParticipantRecord, targetGameId: string): Promise<Envelope> {
     if (requester.sessionId !== sessionId) throw new ManagerError(SE.unauthorized, 'Participant belongs to another session.', false);
+    if ([...this.publicRooms.values()].includes(sessionId)) {
+      throw new ManagerError(SE.switchNotAllowed, 'Public rooms stay with their game. Return to the lobby to choose another room.', false);
+    }
     const session = await this.durable.getSession(sessionId);
     if (!session) throw new ManagerError(SE.sessionNotFound, 'Session not found.', false);
     if (requester.role !== 'host' && requester.role !== 'player') {
@@ -507,6 +800,8 @@ export class SessionManager {
   }
 
   async shutdown(): Promise<void> {
+    for (const timer of this.disconnectTimers.values()) clearTimeout(timer);
+    this.disconnectTimers.clear();
     for (const timer of this.gameClocks.values()) clearInterval(timer);
     this.gameClocks.clear();
     this.runtimes.clear();

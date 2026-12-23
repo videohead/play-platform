@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eddaf4">
+<title>Charades · Game Deck</title>
+<link rel="icon" href="./charades.svg">
+<link rel="stylesheet" href="./party.css">
+<link rel="stylesheet" href="./charades.css">
+<script type="module" src="./charades.js"></script>
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body>
+<main>
+ <header>
+  <a href="./">← Game Deck</a>
+  <button type="button" data-rate="charades" aria-haspopup="dialog">☆ Rate</button>
+  <span id="count">Solo</span>
+  <div class="line">
+   <button id="host">Invite</button><button id="join" aria-haspopup="dialog">Join</button>
+   <button id="copy" hidden></button><button id="leave" hidden>Leave</button>
+  </div>
+ </header>
+ <p id="notice" role="status"></p>
+ <h1>Charades</h1>
+ <div class="layout">
+  <section id="cast" aria-label="Video room">
+   <div id="people"></div>
+   <div class="line devices">
+    <button id="cam" aria-pressed="false">Camera off</button><button id="mic" aria-pressed="false">Mic off</button>
+    <button id="color" aria-pressed="true">Color</button><button id="listen" hidden>Hear room</button>
+   </div>
+  </section>
+  <section class="board">
+   <div class="bar"><span id="round"></span><span id="timer"></span></div>
+   <h2 id="prompt" aria-live="polite"></h2>
+   <p id="rule"></p>
+   <form id="guesser" hidden><input id="guess" maxlength="100" required placeholder="Your guess" aria-label="Your guess" autocomplete="off"><button>Send</button></form>
+   <div id="guesses" aria-live="polite"></div>
+   <button id="pass" hidden>Pass</button>
+   <button id="next" class="primary"></button>
+   <p id="waiting" hidden>Waiting for the host.</p>
+   <button id="edit" aria-haspopup="dialog">Edit prompts</button>
+  </section>
+ </div>
+ <footer>Camera and mic are shared when enabled. The host can inspect prompts.</footer>
+</main>
+<dialog id="door" aria-label="Join a room">
+ <form id="enter">
+  <label>Room code<input id="code" required maxlength="3" pattern="[a-zA-Z]{3}" autocapitalize="characters" autocomplete="off" placeholder="ABC"></label>
+  <div class="line"><button type="button" id="cancel">Cancel</button><button class="primary">Join</button></div>
+ </form>
+</dialog>
+<dialog id="editor" aria-label="Edit prompts">
+ <form id="custom">
+  <label for="deck">My prompts</label>
+  <p>One per line. Saved on this device. Each drawn prompt is shared at the reveal.</p>
+  <textarea id="deck" rows="7" maxlength="8080" placeholder="Give a fish a haircut"></textarea>
+  <label class="line"><input type="checkbox" id="mix" checked>Include the 72 built-in prompts</label>
+  <p role="status" id="problem"></p>
+  <div class="line"><button type="button" id="discard">Cancel</button><button class="primary">Save deck</button></div>
+ </form>
+</dialog>
+</body>
+</html>

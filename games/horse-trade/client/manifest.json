@@ -7,7 +7,7 @@
   "description": "Send one good clockwise and collect pairs to fill orders.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-10496509823537b49276cc7a295e62a83a442f76abd53ff18f363985cba6dc0f"
+    "integrity": "sha256-4bf0ddb287a492c3aab89e9d6bdf91f89c84735f5f4aac0121a0f4e259cc7a0c"
   },
   "server": {
     "moduleId": "org.little-games.horse-trade-runtime",

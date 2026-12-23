@@ -1,0 +1,293 @@
+/* One plane for the whole company. The table hides the lower crop. */
+#studio #tiles.matted video{opacity:0;pointer-events:none}
+.matteStatus:empty,#tiles.matted :is(.tag,.aura){display:none}
+#studio #tiles.parlour{display:block;position:relative;isolation:isolate;aspect-ratio:1000/640;overflow:hidden;background:#eeeDE7;container-type:inline-size}
+.parlour :is(.scenery,.oak){position:absolute;inset:0;pointer-events:none}
+.parlour :is(.scenery,.oak)>svg{display:block;width:100%;height:100%}
+.parlour .oak{z-index:6}
+#studio #tiles.parlour .tile{
+ position:absolute;display:block;aspect-ratio:1!important;transform:translate(-50%,-100%);margin:0;
+ overflow:visible;background:none!important;outline:0!important;border:0;box-shadow:none;z-index:5
+}
+#studio #tiles.parlour .tile.rear{z-index:2}
+#studio #tiles.parlour .tile .mask svg{mix-blend-mode:normal;filter:grayscale(1) contrast(1.16)}
+#studio #tiles.parlour .tile .mask{inset:0;height:100%}
+#studio #tiles.parlour .tile .caption{
+ inset:auto auto 7% 50%;transform:translateX(-50%);text-align:center;max-width:85%;
+ background:#faf9f2eb;color:#1a1a18;padding:.15em .48em;border:1px solid #55554d;font-size:clamp(10px,1.1vw,14px)
+}
+#studio #tiles.parlour .tile:is(.killer,.focus,.is-speaking) .caption{background:#191917;color:white}
+#studio #tiles.parlour .tile .exhibit{bottom:19%;right:17%;width:19%;color:#1a1918;background:#f8f7ef}
+#studio #tiles.parlour .tile.suspect .exhibit{outline:1px solid;outline-offset:2px}
+.parlour .cutout{position:absolute;inset:0;width:100%;height:100%;filter:grayscale(1) contrast(1.13);pointer-events:none}
+.parlour .self .cutout{transform:scaleX(-1)}
+.matteStatus{position:absolute;left:50%;top:3%;transform:translateX(-50%);font-size:11px;background:#fff;color:#282826;padding:2px}
+:is(.parlour,.movie) :is(.letter,.object){
+ position:absolute;transform:translate(-50%,-50%);touch-action:none;user-select:none;padding:0;
+ background:none;border:none;box-shadow:none;min-height:0;cursor:grab;z-index:10
+}
+:is(.parlour,.movie) :is(.letter,.object):enabled:before{content:"";position:absolute;inset:50% auto auto 50%;width:max(100%,35px);height:max(100%,35px);transform:translate(-50%,-50%)}
+:is(.parlour,.movie) :is(.letter,.object)>svg{width:100%;height:auto;display:block;overflow:visible}
+:is(.parlour,.movie) .object.worn.reverse svg{transform:scaleX(-1)}
+:is(.parlour,.movie) .object.worn[data-item=knife] svg{rotate:61deg}
+:is(.parlour,.movie) .object.carried{z-index:21!important;cursor:grabbing}
+:is(.parlour,.movie) :is(.letter,.object):hover:enabled svg{filter:drop-shadow(0 0 2px #fff)}
+:is(.parlour,.movie) :is(.letter,.object):disabled{opacity:1;cursor:default}
+.parlour .letter{left:47%;top:86.7%;width:14%;cursor:pointer;z-index:9}
+.parlour .shoulderHuddle{z-index:20}
+#inside>.stageProp{display:block;margin:auto;width:92px;height:92px}
+@media(max-width:700px){
+ #studio #tiles.parlour .tile .caption{font-size:9px;padding:.1em .2em}
+}
+#studio #tiles.parlour .tile .caption{bottom:12%}
+#studio #tiles.parlour .has-partner .caption{left:34%;max-width:63%}
+#studio #tiles.parlour .has-partner.shoulder-left .caption{left:66%}
+.parlour .shoulderSpot .partnerName{display:none}
+.parlour .shoulderSpot :is(.is-speaking,:focus-visible,:hover) .partnerName{display:block;bottom:100%;top:auto}
+#studio #tiles.parlour .tile.suspect .exhibit{bottom:26%}
+/* Cold Read. Static paper, ink and archival photographs. */
+.filmHome #showname{aspect-ratio:1.25;display:grid;align-items:end;background:linear-gradient(#12100b11,#14141488),url(./train.jpg) center/cover;clip-path:polygon(2% 5%,41% 5%,41% 0,100% 1%,98% 97%,46% 98%,46% 100%,0 99%)}
+.filmHome h1 span{font:400 clamp(54px,10vh,108px)/1 Display,Impact,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:-.025em;padding:.26em 0}
+#studio[data-format=film] .agentFace,#studio[data-format=film] #voiceCaptions{display:none}
+#director .candidate.selected{background:#242321;color:white}
+#director blockquote{font:normal clamp(22px,2.2vw,32px)/1.18 Georgia,serif;margin:.6em 0}
+#director .scripts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em;margin:.5em 0 .8em}
+#director .scripts .candidate{margin:0;line-height:1.15;padding:.5em .6em;border-radius:1px;font-size:.93rem;min-height:3.3em}
+#director .scripts small{display:block;color:inherit;font-size:.78em;opacity:.83;margin-top:.27em}
+#studio[data-format=film] #director .player{padding:.33em .1em}
+@media(max-width:520px){
+ #director .scripts .candidate{font-size:.85rem}
+ #studio #tiles.movie .slate{font-size:9px;left:2%;top:3%}
+}
+#studio #tiles.movie{position:relative;display:block;overflow:hidden;isolation:isolate;aspect-ratio:1000/640}
+#studio #tiles[data-set]{background:#34281e;--grade:grayscale(1) contrast(1.13);--stock:#fff;--blend:multiply;--shot:50% 50%/cover;--angle:0deg}
+#tiles.movie:before,.parlour[data-set]:not([data-set=nest]) .scenery:before{
+ position:absolute;content:"";inset:-2%;background:var(--photo) var(--shot);filter:var(--grade);rotate:var(--angle);scale:var(--zoom,1)}
+#tiles.movie:after,.parlour[data-set]:not([data-set=nest]) .scenery:after{
+ position:absolute;content:"";inset:0;background:var(--stock);mix-blend-mode:var(--blend)}
+#tiles[data-set] .scenery{isolation:isolate}
+#studio #tiles[data-set=verona]{--stock:linear-gradient(130deg,#fcf6e4 56%,#d9c9ab)}
+#studio #tiles[data-set=train]{--stock:linear-gradient(118deg,#f7b74a 49%,#c5673e 49%);--grade:grayscale(1) contrast(1.46);--angle:6deg;--zoom:1.19}
+#studio #tiles[data-set=salon]{--stock:linear-gradient(90deg,#d9b9b7 57%,#a9d298 57%);--shot:68% 53%/140% auto}
+#studio #tiles[data-set=lighthouse]{--stock:linear-gradient(160deg,#003347,#badfde 50%,#263b46);--grade:grayscale(1) contrast(1.6);--angle:11deg;--zoom:1.3}
+#studio #tiles[data-set=observatory]{--stock:radial-gradient(circle at 30% 46%,#09235e 27%,transparent 27.2%),radial-gradient(circle at 78% 32%,#9b3b29 17%,#09235e9f 17.2%);--blend:normal;--grade:invert(1) grayscale(1)}
+#studio #tiles[data-set=heath]{--stock:radial-gradient(circle at 50% 27%,#ffe5ae 12%,transparent 12.2%),linear-gradient(#bb2817b5,#30012060);--blend:normal;--grade:grayscale(1) contrast(1.7);--shot:50% 90%/cover}
+#studio #tiles[data-set=window]{--stock:linear-gradient(90deg,#dee1bc 54%,#a2a894 54%);--shot:76% 30%/160% auto}
+#studio #tiles[data-set=shop]{--stock:#efd8b1;--grade:grayscale(1) contrast(1.22)}
+#studio #tiles[data-set=ship]{--angle:-12deg;--zoom:1.35;--grade:grayscale(1) contrast(1.55);--stock:linear-gradient(0deg,#01516c,#daf1ee)}
+#studio #tiles[data-set=customs]{--stock:linear-gradient(90deg,#edb145 69%,#c0e6b0 69%);--grade:grayscale(1) contrast(1.6)}
+#studio #tiles[data-set=news]{--stock:repeating-radial-gradient(ellipse at 75% 110%,transparent 0 5%,#ffffff77 5.1% 5.3%),linear-gradient(116deg,#1436b5fa 48%,#a5bae886 48%);--blend:normal}
+#studio #tiles[data-set=mirror]{--stock:repeating-conic-gradient(at 50% 50%,#db5a17ad 0deg 6deg,#fbdeb7cf 6deg 12deg);--blend:normal}
+.surround,.surround svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#tiles.movie .slate{position:absolute;left:2%;top:3%;z-index:8;background:#171612;color:#fff;padding:.25em .55em;font:500 clamp(9px,1.1vw,14px)/1.2 monospace;text-transform:uppercase;pointer-events:none}
+#studio #tiles.movie .tile{position:absolute;left:var(--place);transform:translateX(-50%);display:block;aspect-ratio:1!important;overflow:visible;border:0;background:none;outline:none;box-shadow:none}
+#studio #tiles.movie .mask,#studio #tiles.movie .cutout{position:absolute;inset:0;width:100%;height:100%;filter:grayscale(1) contrast(1.16) brightness(1.12) drop-shadow(-1px 1px #eee9df)}
+#studio #tiles.movie .self .cutout{transform:scaleX(-1)}
+#tiles .wardrobe{position:absolute;aspect-ratio:1;pointer-events:none;z-index:1}
+#tiles .wardrobe svg{width:100%;height:100%;display:block;overflow:visible}
+#studio #tiles.movie .caption{bottom:14%;left:50%;transform:translateX(-50%);background:#f7f3e8;color:#171612;border:0;font:italic clamp(10px,1.26vw,16px)/1.2 Georgia,serif}
+#studio #tiles.movie .onCue .caption{color:white;background:#151515}
+#studio #tiles[data-set]:is(.movie,.parlour) .tile .caption{bottom:21%}
+#studio #tiles:is([data-set=news],[data-set=ship],[data-set=customs],[data-set=verona]) .tile .caption{bottom:30%}
+#studio #tiles[data-set=ship] .tile .caption{bottom:6%}
+#studio #tiles[data-set] .tile .mask svg{filter:grayscale(1) contrast(1.1);mix-blend-mode:normal}
+#studio #tiles[data-set=nest] .tile{transform:translate(-50%,-50%)}
+#tiles .formic{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#tiles .turned .formic{transform:scaleX(-1)}
+#studio #tiles[data-set=nest] .tile :is(.mask,.cutout){clip-path:ellipse(22% 27% at 50% 37%);background:#f6e1bd}
+#studio #tiles[data-set=nest] .tile .caption{bottom:0;font-size:clamp(8px,1.5cqw,14px);padding:.16em .26em}
+#studio #tiles[data-set=nest] .tile.contact .caption{background:#ffeb23;color:black}
+#studio #tiles .object svg{filter:drop-shadow(0 0 1.5px white) drop-shadow(1px 2px 1px #12110f)}
+#tiles[data-set] .letter{z-index:9}
+#tiles[data-set=nest] .letter{top:48%;left:50%}
+.trailPost{padding:.5em 0;font-size:.93rem}
+.trailPost div{display:flex;justify-content:space-between;align-items:center;gap:.6em}
+.trailPost input{flex:1;min-width:0}
+.trailPost button{font:inherit;border:1px solid;padding:.4em .74em}
+.trailPost small,.trailPost summary,.trailPost p{display:block;margin-top:.35em;white-space:pre-line;overflow-wrap:anywhere}
+.trailPost summary{cursor:pointer;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){
+ .foot{animation:scuttle .38s alternate infinite;transform-origin:75px 108px}
+ @keyframes scuttle{to{transform:rotate(8deg)}}
+}
+#studio #tiles.movie .tile{transform:translateX(-50%) rotate(var(--roll,0deg))}
+#studio #tiles.parlour[data-set]:not([data-set=nest]) .tile{transform:translate(-50%,-100%) rotate(var(--roll,0deg))}
+#studio #tiles[data-set=ship] .tile .caption{bottom:27%}
+#studio #tiles[data-set=ship] .oak,#studio #tiles[data-set=ship] .surround,#tiles[data-set=observatory] .oak{z-index:1}
+#studio #tiles[data-set=news] .tile .caption{bottom:25%}
+#studio #tiles[data-set=heath] .tile.rear .caption{rotate:180deg}
+#studio #tiles[data-set=nest] .tile .mask svg{filter:grayscale(1) contrast(1.15) brightness(1.32)}
+#tiles[data-set=nest] .tile:is(.contact,.carrying):after{
+ position:absolute;content:"";width:24%;height:15%;left:-6%;top:48%;border:1px solid #251615;
+ background:linear-gradient(32deg,transparent 48%,#251615 49% 52%,transparent 53%) 0 0/50% 80% no-repeat,
+ linear-gradient(-32deg,transparent 48%,#251615 49% 52%,transparent 53%) 100% 0/50% 80% no-repeat,#fff4cb;
+ transform:rotate(-14deg);pointer-events:none
+}
+#tiles[data-set=nest] .tile.turned:is(.contact,.carrying):after{left:82%;transform:rotate(14deg)}
+
+/* Double exposure and a hard red key light. */
+:root{color-scheme:dark;--ink:#10100f;--panel:#171716;--paper:#ffe8c2;--line:#655952;--red:#ff6044;--gold:#ff4731;--soft:#cdbead;--mint:#ffad66;--lilac:#ffb792}
+body.filmHome{background:#10100f;color:var(--paper)}
+body.filmHome:before{display:block;opacity:.085;z-index:2}
+.filmHome #wrap{width:min(94vw,1380px)}
+.filmHome header{height:68px;border-color:#59483c}
+.filmHome .wordmark,.filmHome footer,.filmHome .actions button{font:normal 13px/1.1 Plex,monospace;text-transform:uppercase;letter-spacing:.03em}
+.filmHome #front{min-height:calc(100svh - 68px)}
+.filmHome .showcase{display:grid;grid-template-columns:1fr auto;align-content:center;justify-items:start;text-align:left;gap:1.1rem 0}
+.filmHome #showname{width:100%;height:clamp(306px,53svh,57vw);grid-column:1/-1;aspect-ratio:auto;isolation:isolate;position:relative;overflow:hidden;clip-path:none;background:linear-gradient(94deg,#1703026e,transparent 80%),url(./train.jpg) left 52%/cover,#ed3827;background-blend-mode:normal,multiply;align-items:center}
+.filmHome #showname:before,.filmHome #showname:after{content:'';position:absolute;inset:0;z-index:-1}
+.filmHome #showname:before{background:#00c4c8 url(./light.jpg) center/cover;background-blend-mode:multiply;clip-path:polygon(68% 0,100% 0,100% 100%,47% 100%)}
+.filmHome #showname:after{background:linear-gradient(0deg,#060a15,transparent 70%),url(./ship.jpg) 50% 22%/cover;clip-path:polygon(40% 0,53% 0,32% 100%,19% 100%);mix-blend-mode:luminosity}
+.filmHome #showname span{display:block;font:400 min(20vw,27svh,295px)/1 Display,sans-serif;letter-spacing:-.047em;word-spacing:.1em;color:#fff2cf;padding:0 0 .02em 3%;mix-blend-mode:screen}
+.filmHome .genre{font:italic clamp(18px,2.35vw,36px)/1 Georgia,serif;margin:0}
+.filmHome .start{width:clamp(370px,43vw,550px)}
+.filmHome .btn,.filmHome .tools button{border-color:#887366;border-radius:0}
+.filmHome .btn.primary,.filmHome .tools button[aria-pressed=true],.filmHome .candidate.selected{background:var(--gold);color:#0b0a0a;border-color:var(--gold)}
+.filmHome :is(.btn,.choice,.candidate,#director .candidate,.tools button):hover:enabled{background:#ffe6c4!important;color:#191815!important}
+.filmHome footer{border-color:var(--line);color:#c5b5a3}
+.filmHome #studio h2{font:normal clamp(34px,4.1vw,78px)/1 Display,sans-serif;letter-spacing:-.025em;text-transform:uppercase}
+.filmHome :is(.agents,.voiceStrip,#board){border-color:#55473f;background:#1b1918}
+.filmHome .agents{display:flex;gap:.75em}
+.filmHome .agentFace{display:none}
+.filmHome .agents:before{content:'';display:block;width:16px;height:16px;background:var(--gold);border-radius:50%}
+.filmHome :is(#speaker,#director h3){font:italic 1.6rem/1.07 Georgia,serif;color:#ffbb88}
+.filmHome #director blockquote{font:normal clamp(24px,2.5vw,39px)/1.13 Georgia,serif;letter-spacing:-.038em;color:var(--paper);background:transparent;border:0}
+.filmHome #director .candidate{font-family:Sans,sans-serif;font-weight:700;letter-spacing:-.025em;border-color:var(--line);color:var(--paper);background:#171716}
+.filmHome #director .candidate.selected{color:#161311;background:var(--gold)}
+.filmHome #director .candidate small{color:inherit}
+.filmHome #director p,.filmHome .files p,.filmHome dialog p,.filmHome #lower p,.filmHome #support{color:var(--soft)}
+.filmHome .tools button[aria-pressed=false] svg{color:#ff6044}
+.filmHome .tools button[aria-pressed=false]:hover svg{color:#171716}
+.filmHome dialog{background:#161311;color:var(--paper)}
+.filmHome #inside .choice:hover :is(b,span){color:#1c1713}
+.filmHome .movie .mask{filter:grayscale(1)}
+@media(max-width:760px){
+ .filmHome .showcase{display:flex;align-items:center}
+ .filmHome #showname{height:clamp(228px,47svh,107vw)}
+ .filmHome #showname span{font-size:min(36vw,20svh);line-height:.98;max-width:4em}
+ .filmHome .genre{font-size:clamp(18px,5vw,28px)}
+ .filmHome .start{width:100%;gap:.3rem}
+ .filmHome .start .btn{font-size:.83rem;padding:.62em .25em}
+ .filmHome header{height:54px}
+ .filmHome .wordmark,.filmHome footer,.filmHome .actions button{font-size:11px}
+ .filmHome #studio .bar h2{font-size:28px}
+}
+
+/* The same repertoire is available before the call and in the director's chair. */
+.filmHome .showcase{grid-template-columns:minmax(0,1fr) auto;column-gap:2rem}
+.filmChoice{width:min(100%,490px);min-width:0}
+.filmHome .scenePicker{width:100%;height:auto;min-height:46px;padding:.58em 1.4em .58em .65em;border:1px solid #8a7462;color:#ffe8c2;background:#191716;border-radius:0;font:600 16px/1.35 Sans,sans-serif;cursor:pointer;text-overflow:ellipsis}
+.filmHome .scenePicker:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.filmHome #firstScene{font:italic clamp(18px,2.2vw,29px)/1.16 Georgia,serif;background:#10100f}
+.filmHome .scenePicker :is(option,optgroup){font:normal 16px/1.4 Sans,sans-serif}
+.filmSource{font:400 13px/1.4 Sans,sans-serif;color:#cabbaa;margin:.65em 0 .8em;overflow-wrap:anywhere}
+.filmSource a{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#967962}
+.filmSource a:hover{color:white}
+.filmHome .forkMoves{display:flex;gap:6px;flex-wrap:wrap;margin:1em 0}
+.filmHome .forkMoves button{flex:1 1 7rem;min-height:44px;font-weight:bold;font-size:.98rem}
+.filmHome #director[data-phase=rolling] .filmSource{margin:1.2em 0 0;border-top:1px solid #55473f;padding-top:.75em}
+.filmHome .stage,#studio .floor,.filmHome #board{min-width:0}
+.filmHome .agents .mono{display:none}
+.filmHome .agents #tick{display:block}
+@media(max-width:760px){
+ .filmHome .showcase{gap:14px}
+ .filmHome .filmChoice{width:100%}
+ .filmHome .filmSource{font-size:12px;margin-bottom:0}
+ .filmHome .start{width:100%}
+ .filmHome #director{max-width:94vw}
+}
+
+/* Desk and room use the very same exposure. Mask the bottom of the camera
+   at the back edge of the glass, leaving the real shirt and hair visible. */
+#studio #tiles.movie[data-set=news]{
+ aspect-ratio:16/9;container-type:inline-size;isolation:isolate;background:#0b2d52;
+ --plate:url(./newsroom.png) center/100% 100% no-repeat;
+ --grade:none;--stock:transparent;--blend:normal
+}
+#studio #tiles.movie[data-set=news]::before{inset:0;background:var(--plate)}
+#studio #tiles.movie[data-set=news]::after{
+ background:var(--plate);z-index:6;pointer-events:none;
+ clip-path:polygon(0 82.9%,12% 81.5%,33% 80.5%,50% 80%,68% 80.5%,88% 81.5%,100% 82.9%,100% 100%,0 100%)
+}
+#studio #tiles.movie[data-set=news] :is(.mask,.caption,.slate,.tag,.object){display:none}
+#studio #tiles.movie[data-set=news] .tile:not(:has(.cutout:not([hidden]))) .wardrobe{display:none}
+#studio #tiles.movie[data-set=news] .tile:not([data-slot="0"],[data-slot="1"]){visibility:hidden}
+#studio #tiles.movie[data-set=news] .surround{z-index:9;font-family:Sans,Arial,sans-serif}
+#studio #tiles.movie[data-set=news] .cutout{filter:none}
+#studio #tiles.movie[data-set=news]:not(:has(.inset)):not(:has(.tile[data-slot="0"] .cutout:not([hidden])):has(.tile[data-slot="1"] .cutout:not([hidden]))) .tile{left:50%}
+.broadcastBug,.broadcastLine{position:absolute;display:flex;align-items:stretch;color:#fff}
+.broadcastBug{top:5.6%;left:4%;font:700 1.8cqw/1 Sans,sans-serif;letter-spacing:.12em}
+.broadcastBug b{background:#dd1735;padding:.57em .78em}
+.broadcastBug time{background:#092449ee;letter-spacing:.04em;padding:.57em .67em;font-variant-numeric:tabular-nums}
+.broadcastLine{bottom:6%;left:4%;right:4%;box-shadow:0 .8cqw 2cqw #05143155;border-bottom:.36cqw solid #327dca}
+.broadcastLine strong{display:grid;place-items:center;background:#0a274e;color:white;font:800 2.5cqw/1 Sans,sans-serif;letter-spacing:-.04em;padding:0 1em;border-left:.7cqw solid #ed253b}
+.broadcastLine span{min-width:0;flex:1;background:linear-gradient(110deg,#fff,#edf2fcf7);color:#0a2340;font:650 2.65cqw/1.12 Sans,sans-serif;padding:.55em .75em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}
+#studio #tiles.movie[data-set=news] .tile.inset{
+ visibility:visible;overflow:hidden;border:.36cqw solid white;box-shadow:0 .45cqw 2cqw #05143199;
+ background:#093866 url(./newsroom.png) 15% 30%/auto 165% no-repeat
+}
+#studio #tiles.movie[data-set=news] .tile.inset .caption{
+ display:block;bottom:0;left:0;transform:none;border-radius:0;background:#092449;color:white;
+ padding:.45em .8em;font:700 1.62cqw/1 Sans,sans-serif;letter-spacing:.04em;text-transform:uppercase
+}
+#studio #tiles.movie[data-set=news] .tile.inset:not(:has(.cutout:not([hidden])))::before{
+ content:'Audio only';position:absolute;inset:0;background:#00162f88;color:white;
+ display:grid;place-items:center;font:600 2cqw/1 Sans,sans-serif
+}
+#director label.shotPicker{display:flex;gap:1em;align-items:center;margin:.6em 0;font:600 14px Sans,sans-serif}
+#director .shotPicker select{width:100%;min-width:0;flex:1;padding:.58em;background:#242321;color:#fff;border:1px solid #756d62;font:400 16px Sans,sans-serif}
+
+/* Press box, silent print and municipal cable. Each set has two static mattes
+   so the hand-set furniture masks the edge of a camera cut-out. */
+#tiles.movie:is([data-set=diamond],[data-set=removal],[data-set=council]) .surround{display:contents}
+#studio #tiles.movie[data-set=diamond]{
+  --stock:linear-gradient(135deg,#548b7d,#fff0ce 46%,#c67d3c);
+  --grade:grayscale(1) brightness(1.3) contrast(1.27);
+  --shot:center 13%/111% auto
+}
+#studio #tiles.movie[data-set=diamond] .tile .caption{
+  bottom:22%;font-family:Sans,sans-serif;font-weight:850;letter-spacing:.04em;
+  color:#192e29;background:#ffebc7;text-transform:uppercase;border-radius:0
+}
+#studio #tiles.movie[data-set=diamond] .onCue .caption{background:#a32d15;color:#fff}
+#studio #tiles.movie[data-set=removal]{
+  --grade:grayscale(1) contrast(1.45) brightness(1.05);
+  --stock:radial-gradient(ellipse,#fff7dd 38%,#cbbfa8 65%,#201910 100%);
+  --angle:5deg;--zoom:1.17
+}
+#studio #tiles.movie[data-set=removal] .tile .caption{
+  bottom:24%;font-family:Georgia,serif;outline:1px solid #151410;outline-offset:-3px
+}
+#studio #tiles.movie[data-set=removal] .onCue .caption{outline-color:#fffbea}
+#studio #tiles.movie[data-set=council]{
+  --stock:linear-gradient(0deg,#006d78,#9ccee0);
+  --grade:grayscale(1) contrast(1.1) brightness(1.1);
+  --shot:center 64%/cover
+}
+#studio #tiles.movie[data-set=council] .tile .caption{
+  bottom:27%;font:700 clamp(10px,1.25vw,18px)/1.1 Sans,sans-serif;
+  color:#162440;background:#f3f8ff;border-radius:0;letter-spacing:-.015em
+}
+#studio #tiles.movie[data-set=council] .tile.onCue .caption{background:#f7c642}
+#tiles.movie[data-set=council] .surround:after{
+  content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:repeating-linear-gradient(#0a1d3e12 0 1px,transparent 1px 3px)
+}
+#studio #tiles.movie:is([data-set=diamond],[data-set=removal],[data-set=council])
+  .tile[data-costume=witness] .caption{
+  bottom:0;font-size:clamp(8px,1vw,13px);white-space:nowrap;padding:.15em;line-height:1;max-width:116%;text-transform:none;letter-spacing:0
+}
+
+#studio .tools{display:flex;flex-wrap:wrap;align-items:stretch}
+#studio .tools button{flex:1 1 auto;min-width:0}
+/* Every edition receives the packed portrait + matte. Keep the underlying
+   player for sound, and pin the square portrait to the bottom of each tile. */
+#studio #tiles .tile>video{opacity:0;pointer-events:none}
+#studio #tiles .tile .cutout{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;pointer-events:none}
+#studio #tiles .self .cutout{transform:scaleX(-1)}
+body.cameraColor #studio #tiles .tile :is(.cutout,video){filter:none!important}
+body.cameraMono #studio #tiles .tile :is(.cutout,video){filter:grayscale(1) contrast(1.11)!important}
+body.cameraColor #studio #tiles .tile .mask svg{filter:none}
+@media(max-width:620px){
+ #studio .tools button{flex:1 0 27%;font-size:14px}
+}

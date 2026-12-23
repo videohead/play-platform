@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101112">
+<title>Mafia · Game Deck</title>
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../graphogram/games/mafia.svg">
+<link rel="stylesheet" href="../sherlock-hums/lab/mafia.css?v=1">
+<script type="module" src="../sherlock-hums/lab/mafia.js?v=2"></script>
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body>
+<header>
+ <a href="./">← Game Deck</a>
+ <div class="controls">
+  <button type="button" data-rate="mafia" aria-label="Rate Mafia" aria-haspopup="dialog">☆ Rate</button>
+  <button id="rules">Rules</button>
+  <button id="leave" hidden>Leave</button>
+ </div>
+</header>
+<main>
+ <section id="home">
+  <div id="cover">
+   <h1>MAFIA</h1>
+   <p>By night, the Mafia strike. By day, the town votes. Find them before they take over.</p>
+   <div id="seating">
+    <label for="size">Seats</label>
+    <select id="size"><option>5</option><option selected>6</option><option>7</option><option>8</option></select>
+    <span id="cast"></span>
+   </div>
+   <div class="launch">
+    <button class="primary" id="start">Play solo</button>
+    <button id="host">Host</button>
+    <button id="join">Join</button>
+   </div>
+   <p class="note" id="intro">1–5 people. Bots fill the other seats.</p>
+   <div id="waiting" hidden>
+    <div id="invite"><b id="code"></b><button id="copy">Copy invite</button></div>
+    <p id="lobbyNote"></p>
+    <div id="lobby"></div>
+   </div>
+  </div>
+  <div id="print" aria-hidden="true">
+   <svg id="eye" viewBox="0 0 570 620" preserveAspectRatio="xMidYMid slice">
+    <!-- A cut-paper city, the bars of a blind and a watchful eye. -->
+    <defs>
+     <pattern id="lit" width="23" height="31" patternUnits="userSpaceOnUse" patternTransform="skewY(-17)">
+      <path fill="#ec4028" d="M0 0h9v19H0z"/>
+     </pattern>
+     <pattern id="light" width="18" height="24" patternUnits="userSpaceOnUse" patternTransform="skewY(12)">
+      <path fill="#f6eed9" d="M0 0h6v12H0z"/>
+     </pattern>
+     <pattern id="screen" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-29)">
+      <rect width="2.3" height="5" fill="#101112"/>
+     </pattern>
+     <clipPath id="lid"><path d="M52 223Q204 20 502 203Q296 348 52 223"/></clipPath>
+    </defs>
+    <rect width="570" height="620" fill="#ec4028"/>
+    <path fill="#101112" d="M0 0h570v36L0 99zM0 110l570-61v21L0 165zm0 54L570 82v18L0 183z"/>
+    <g transform="rotate(-8 289 234)">
+     <path fill="#101112" d="M-64 236L98 88L411 77l244 151L419 274L53 287z"/>
+     <path fill="#101112" d="M10 236Q211-55 572 202Q252 386 10 236"/>
+     <g clip-path="url(#lid)">
+      <rect width="570" height="360" fill="#f6eed9"/>
+      <path fill="url(#screen)" d="M0 0h570v252L415 180L282 144L9 276z"/>
+      <circle fill="#101112" cx="289" cy="173" r="115"/>
+      <circle fill="#ec4028" cx="289" cy="173" r="102"/>
+      <circle fill="none" stroke="#101112" stroke-width="41" stroke-dasharray="2.4 3.5" cx="289" cy="173" r="80"/>
+      <circle fill="#101112" cx="289" cy="173" r="65"/>
+      <path fill="#f6eed9" d="M311 127l36-6-6 32-23 7z"/>
+      <path fill="#101112" d="M0 184h570v6H0zM0 173l570 9v4H0zM0 238h570v4H0z"/>
+     </g>
+     <path fill="#101112" d="M27 256Q246 352 515 227Q274 394 27 256M73 294Q242 355 473 260Q267 382 73 294"/>
+    </g>
+    <path fill="#f6eed9" d="M280 300L34 620h490z"/>
+    <path fill="#101112" d="M0 305l72 29v85l59-22v92l37-11v61l51-20v-78l31-9v-17h7v-43h4v41h21v17l17 4v92l74 12v-70l18-5v-93l56-14 22 8v62l39 9v-86l62-24v295H0z"/>
+    <path fill="url(#lit)" d="M10 342l48 23v222H10zM84 446l33-14v157H84zM235 450l34-12v95l-34 8zM403 394l34-10v120l-34 4zM522 362l48-17v235h-48z"/>
+    <path fill="url(#light)" d="M458 448l34 8v89l-34-3zM281 455l8 1v33h-8z"/>
+    <path fill="#101112" d="M0 571l179-35 65 21 54-57 116 54 156-15v81H0z"/>
+   </svg>
+  </div>
+ </section>
+ <section id="table" hidden>
+  <div id="rail">
+   <span id="mast">Mafia</span>
+   <span id="player"></span>
+   <span id="clock" aria-label="Time left"></span>
+  </div>
+  <div id="scene">
+   <aside>
+    <div id="crop" aria-hidden="true"></div>
+    <h2 id="phase"></h2>
+    <div id="result"></div>
+    <p id="direction" aria-live="polite"></p>
+    <p id="clue"></p>
+    <p id="case"></p>
+    <button class="primary" id="next" hidden></button>
+    <button id="return" hidden>Back to lobby</button>
+   </aside>
+   <div id="stage">
+    <div id="people"></div>
+    <article id="debate" hidden>
+     <form id="message"><input aria-label="Tell the town" id="say" autocomplete="off" maxlength="160" placeholder="Tell the town…"><button>Send</button></form>
+     <ol id="lines" aria-live="polite"></ol>
+    </article>
+    <details id="record">
+     <summary>Case history</summary>
+     <ol id="log"></ol>
+    </details>
+   </div>
+  </div>
+ </section>
+ <footer>
+  <span role="status" id="notice"></span>
+  <div id="devices" class="controls" hidden>
+   <button id="cam" aria-pressed="false">Camera off</button>
+   <button id="mic" aria-pressed="false">Mic off</button>
+   <button id="listen" hidden>Hear voices</button>
+  </div>
+ </footer>
+</main>
+<dialog id="door">
+ <form id="enter">
+  <h3>Join a room</h3>
+  <label>Room code<input id="address" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" required autocomplete="off" autocapitalize="characters"></label>
+  <p>Camera and mic start off. The host can inspect the deal.</p>
+  <div class="controls"><button class="primary">Join</button><button type="button" id="cancel">Cancel</button></div>
+ </form>
+</dialog>
+<dialog id="how">
+ <h3>Rules</h3>
+ <p>Keep your role secret. One Mafia player hides among 5–6 seats, two among 7–8.</p>
+ <p><b>Night.</b> Mafia pick a target. If two human partners disagree, one of their choices is drawn. The doctor protects someone, including themselves, but never the same person twice in a row. The detective learns one person’s side. Everyone else sleeps.</p>
+ <p><b>Day.</b> A witness names three suspects. At least one is Mafia. Make your case. Point to one suspect to influence the bots. Anyone can bluff.</p>
+ <p><b>Vote.</b> The most votes remove a player. Ties break by lot. Players who are out watch in silence. Bots cover missed turns and departures.</p>
+ <p><b>Win.</b> Town wins when all Mafia are out. Mafia win when they equal or outnumber the rest.</p>
+ <p class="note">Play with people you trust. The host can inspect the deal. Enabled cameras and microphones stay live throughout the game.</p>
+ <form method="dialog"><button class="primary">Got it</button></form>
+</dialog>
+<script type="module" src="./cues.js?v=cast1"></script>
+</body>
+</html>

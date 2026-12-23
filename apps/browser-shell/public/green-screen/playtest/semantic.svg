@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 200">
+ <defs>
+  <radialGradient id="light"><stop stop-color="#5762f4"/><stop offset="1" stop-color="#101343"/></radialGradient>
+  <g id="petal" fill="none" stroke="#d9ff84" stroke-width=".85">
+   <ellipse cy="-28" rx="29" ry="54"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(6)"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(12)"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(18)"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(24)"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(30)"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(36)"/>
+   <ellipse cy="-28" rx="29" ry="54" transform="rotate(42)"/>
+  </g>
+ </defs>
+ <rect width="330" height="200" fill="url(#light)"/>
+ <g transform="translate(165 100)">
+  <use href="#petal"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/>
+  <use href="#petal" transform="rotate(135)"/><use href="#petal" transform="rotate(180)"/>
+  <use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/>
+  <use href="#petal" transform="rotate(315)"/>
+ </g>
+</svg>

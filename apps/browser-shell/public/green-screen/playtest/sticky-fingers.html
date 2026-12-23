@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="../sherlock-hums/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Sticky Fingers · Game Deck</title>
+<link rel="icon" href="./strings.svg">
+<link rel="stylesheet" href="./sticky.css?v=ring1">
+<script type="module" src="./sticky.js?v=ring1"></script>
+<link rel="stylesheet" href="../graphogram/games/rate-button.css?v=1">
+<script type="module" src="../graphogram/games/feedback.js?v=4"></script>
+</head>
+<body>
+<header>
+ <a href="../playtest/">← Game Deck</a>
+ <div id="room">
+  <button type="button" data-rate="strings" title="Rate Sticky Fingers" aria-label="Rate Sticky Fingers" aria-haspopup="dialog"><span aria-hidden="true">☆</span> <span>Rate</span></button>
+  <button id="host">Invite</button><button id="join">Join</button>
+  <button hidden id="copy" title="Copy invitation link"></button><button hidden id="leave">Leave</button>
+ </div>
+</header>
+<main>
+ <div class="title"><h1>Sticky <br>Fingers</h1><p id="status" role="status">Solo · Mirror hands</p></div>
+ <div id="stage" tabindex="0" aria-label="Circle of hands. Drag your paper fingertips or use keys 1 to 5 to pluck.">
+  <canvas id="wires"></canvas>
+  <div id="feeds" aria-hidden="true"></div>
+ </div>
+ <section class="panel" aria-label="Instrument controls">
+  <div id="controls">
+   <button id="camera" aria-pressed="false">Camera off</button>
+   <button id="mic" aria-pressed="false">Mic off</button>
+   <button id="sound" aria-pressed="false">Sound off</button>
+  </div>
+  <p id="hint">Drag your fingertips or turn on the camera. Stretch for pitch. Flick to pluck.</p>
+  <div class="seats">
+   <button id="extra-left" aria-pressed="false">+ Hand</button>
+   <button id="color" aria-label="Camera color" aria-pressed="true" hidden>Color</button>
+   <label id="practice">Preview <select id="size" aria-label="Solo circle size">
+    <option value="2">2 seats</option><option value="3">3 seats</option><option value="4">4 seats</option>
+    <option value="5">5 seats</option><option value="6">6 seats</option><option value="7">7 seats</option>
+    <option value="8" selected>8 seats</option></select></label>
+  </div>
+  <div class="bar"><h2>Connections</h2><button id="swap" aria-pressed="false">Swap ↻</button></div>
+  <div class="routing" role="group" aria-label="Finger connections">
+   <button data-rule="pairs" aria-pressed="true">Pairs</button>
+   <button data-rule="split" aria-pressed="false">Split</button>
+   <button data-rule="reverse" aria-pressed="false">Reverse</button>
+   <button data-rule="custom" aria-pressed="false">Custom</button>
+  </div>
+  <p id="ruleHint"></p>
+  <div id="patch" hidden></div>
+  <div class="bar"><h2>Pluck</h2>
+   <select id="voice" aria-label="Instrument"><option value="glass">Glass</option><option value="reed">Reed</option><option value="wire">Wire</option></select>
+  </div>
+  <div class="notes" aria-label="Pluck a string"></div>
+  <details><summary>How to play</summary>
+   <p>Invite up to seven friends and keep this tab open. Share the link or code. Everyone you admit can see the masked hands and hear open microphones. The hand mask can include nearby objects.</p>
+   <p>Show one or two hands per camera. Without a camera, drag the paper hands by YOU. In solo mode the other seats mirror you. The first guest replaces the mirrors.</p>
+   <p>Play a color with keys 1–5. Anyone can change the shared connections. Custom uses hand numbers, two per seat. Instruments and sound settings are local.</p>
+  </details>
+ </section>
+</main>
+<dialog id="dialog">
+ <form id="joinForm">
+  <label>Room code<input id="code" maxlength="3" pattern="[a-zA-Z]{3}" required placeholder="ABC" autocomplete="off" autocorrect="off" autocapitalize="characters"></label>
+  <button type="submit">Join</button><button type="button" id="cancel">Cancel</button>
+ </form>
+</dialog>
+</body>
+</html>

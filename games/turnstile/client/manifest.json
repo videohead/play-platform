@@ -7,7 +7,7 @@
   "description": "Catch a passing hand before it leaves your arc and keep the chain alive.",
   "client": {
     "entrypoint": "./client.js",
-    "integrity": "sha256-ac378a8c958ef1aa1ef52384428eae7c1efa422f59aeffa55bbb2b7b32bc8451"
+    "integrity": "sha256-76d9d121d7e815d63b0f387290d7c36faf5b9bfe99bc453a93b0dd3857b8f476"
   },
   "server": {
     "moduleId": "org.little-games.turnstile-runtime",
