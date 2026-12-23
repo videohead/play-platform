@@ -39,6 +39,9 @@ docker run --rm -v "$PWD":/app:ro -w /app test-utilities npm run test:gameplay -
 | `improv` | 48 exercises, shared selection, offers, custom exercises, resets and mobile layout |
 | `marionettes` | Shared drag, two-hand puppets, costumes, local tracker, manual fallback and switch disposal |
 | `sticky-fingers` | Shared strings, instrument and pluck fanout, opt-in audio, tracker and resource cleanup |
+| `life-raft`, `blot-test` | One accessible set of choice buttons, private selected state, keyboard activation and top-of-board setup |
+| `horse-trade` | Custom layout with the same top setup controls, authoritative trading and desktop/mobile rendering |
+| `hotel-portage` | Top setup, two-player gameplay, camera rendering, identical live microphone tracks through an ordinary switch, device cleanup and Graphogram privacy teardown |
 | `media` | Synthetic two-way video, microphone publication, track continuity and plugin disposal through game switches, device shutdown |
 
 `npm run test:games`, `npm run test:gameplay -- --all`, and the existing
@@ -47,8 +50,10 @@ the slow timer and media cases. Every test reports separately in TAP. A failure
 does not prevent remaining selected tests from reporting; any failure yields
 a nonzero exit. Unknown selectors fail before browser startup.
 
-The all-tests run covers the native cases above, not all 19 imported standalone
-games. Add a named independent case when each native port is implemented.
+The table highlights selected cases, not the complete inventory. Use `--list`
+for the available native cases, including all 24 Deck games and the newer
+concept games. Standalone legacy pages and unfinished game directories are not
+automatically covered or published.
 The movement variant shares the movement runtime; its individual homepage
 entry is covered by `test:game-cards`.
 
@@ -58,12 +63,54 @@ directory to retain them. `PLAYWRIGHT_MODULE` can override the shared image's
 bundled Playwright module. Unavailable servers or media fail rather than skip.
 Synthetic media does not certify real devices or connectivity across networks.
 
+To check the deployed site's microphone lifecycle without changing routing:
+
+```sh
+docker run --rm --network host -v "$PWD":/app:ro -w /app \
+	-e PLAY_PLATFORM_URL=https://play-platform.videohead.duckdns.org \
+	-e PLAY_PLATFORM_LOCAL_NETWORK=1 \
+	test-utilities node scripts/native-gameplay.browser.mjs hotel-portage media
+```
+
+`PLAY_PLATFORM_LOCAL_NETWORK=1` grants Chromium local-network permission for
+this host's media endpoints. It does not change TURN or firewall settings.
+These tests create real temporary sessions and use synthetic capture devices.
+Run after the web deployment is ready: a startup failure before the display-name
+form appears is not evidence of a gameplay or microphone regression.
+
 After server/runtime changes, rebuild and restart the integration `session`
 service. Rebuild game bundles after client changes. When finished:
 
 ```sh
 docker compose -f compose.integration.yaml down
 ```
+
+## Rebuilding A Deck Client
+
+Deck clients import the compiled shared package, not its source directory.
+Compile it before bundling; otherwise tests can serve stale controls despite
+source changes. For example, from the repository root:
+
+```sh
+docker run --rm -v "$PWD":/app -w /app test-utilities \
+	node_modules/.bin/tsc -b packages/deck-games
+docker run --rm -v "$PWD":/app -w /app test-utilities \
+	node scripts/bundle-one-game.mjs life-raft
+cp games/life-raft/dist/client.js apps/browser-shell/public/games/life-raft/client.js
+```
+
+The bundler stamps the source manifest; the copy updates the bytes served by
+Vite and included in the production web image. Rebundle every consumer when
+changing the shared client. Horse Trade uses its own client and needs a separate
+bundle. `npm run build:games` builds recognized native projects in bulk but
+rejects unfinished directories without supported project metadata; do not
+delete those directories or treat a targeted build as a full-build pass.
+
+For a game-bundle release, build matching web and session-service images so
+catalog hashes match served bytes. A shell-only change needs only a web build.
+See the [release workflow](../.github/game-design-ui-refresh.md#build-hash-deploy).
+
+## Control Convention
 
 Unit tests (`npm test`) and homepage checks (`npm run test:game-cards`) remain
 separate from gameplay. Use focused cases during development and the full run

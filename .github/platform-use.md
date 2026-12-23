@@ -2,18 +2,18 @@
 
 ## Where Everyone Starts
 
-Open <https://play-project.videohead.duckdns.org/> in a browser on each player's computer or phone. Everyone can use this same homepage address; no installation or phone is required.
+Open <https://play-platform.videohead.duckdns.org/> in a browser on each player's computer or phone. Everyone can use this same homepage address; no installation or phone is required.
 
 The normal group-play flow is **homepage -> display name -> same game card -> shared room -> game seat -> play**. Agree on the game name before starting. A public game card is both the way to start an empty room and the way to join friends already in it.
 
 ## Quick Start: Shared Lobby
 
-1. Everyone opens <https://play-project.videohead.duckdns.org/> on their own computer or phone.
+1. Everyone opens <https://play-platform.videohead.duckdns.org/> on their own computer or phone.
 2. Enter a display name and select **Continue**. This is a local display identity, not an account or password.
 3. Agree on a game. Everyone clicks the **same game card / Join room** on the homepage.
 4. The first arrival becomes the host. Everyone else joins that game's existing public room. Check the **People** list for your friends.
 5. Enable your microphone and camera using their icons under **Media**, and allow the browser permission prompts.
-6. Some games have a second step such as **Join cast**, **Join stage**, **Join table**, or **Ready**. Each player takes a seat; then the host starts the round using that game's controls.
+6. In Deck games, everyone selects **Take a Seat** at the top of the game, then the host selects **Start Game**. Other game families use their own controls, such as **Join cast**, **Join stage**, or **Ready**.
 
 No join code, email, phone, or QR scan is required for the shared lobby. Each catalog game has one public room. The card shows room occupancy; a full room rejects extra arrivals rather than silently starting a second room.
 
@@ -26,7 +26,7 @@ Public rooms are open to anyone who can reach this site. Use a private room if y
 3. Click that game's card or **Join room**. If its public room is empty, you become host. If it already has players, you join their room instead.
 4. Tell your friends the game name and ask them to open the same homepage and click that card. You do not need to send individual invitations.
 5. In **People**, confirm that everyone's name appears. Your name should show **(host)** if you were first into an empty room.
-6. Wait for everyone to take a game seat using the game's Join/Ready control, where present. Then use its start control. The label depends on the game; there is no universal platform Start button.
+6. Wait for everyone to take a game seat. In Deck games, **Start Game** stays disabled until the host is seated. **New Round** starts a fresh round and resets progress for that round. Other families retain game-specific start controls; there is no separate platform-wide Start button.
 
 For example, a group playing Charades all selects the Charades card. They first meet in its shared room, then use Charades' own readiness and round controls. They do not each create a private room.
 
@@ -98,6 +98,8 @@ A public room stays assigned to its game. There is no group-wide switch between 
 - Use headphones to avoid echo. In the same physical room, keep unused microphones/speakers muted.
 - Many games can be played without video. Hand-tracking games require their additional **Track hands** control; manual controls remain an alternative where provided.
 - Game-specific rules are under each homepage card's **How to play** disclosure. Camera/mic controls alone do not start the game's round.
+- Private-room switches between ordinary games preserve enabled camera and microphone tracks. Entering Graphogram's private-voice mode turns off an already-enabled microphone; re-enable it deliberately and select its voice recipients. This is a privacy boundary, not a device failure.
+- **Mute microphone** and **Turn camera off** stop the corresponding capture and publication. Game sound controls such as **Tones off** only silence that game's local audio.
 
 ## Optional Direct Links
 
@@ -133,6 +135,7 @@ Private rooms have a **Switch game** control that keeps the group and media room
 | Friends are missing | All players must click the same public game card, or all use the same private invite link. Compare the room ID in the header. |
 | Room is full | Ask an unused player to leave; a closed tab can take 15 seconds to release its seat. Game-seat limits can also be smaller than room capacity. |
 | Name appears, but no game character | Use that game's Join/Ready control. Room membership is not always the same as joining the cast/table. |
+| Start Game is disabled | In Deck games, the host must select Take a Seat first. Other players cannot start a round. |
 | Media says WAIT or unavailable | Check network access and browser permissions. Gameplay can work while media fails. |
 | Camera works locally, not for remote friends | Check TURN/public media routing. Do not assume HTTPS access to the homepage proves camera connectivity. |
 | Silence | Unmute the sender's mic; use Hear room if shown; check system audio output and game-specific sound toggles. |
@@ -145,7 +148,7 @@ Run the lobby regression through the project's shared test image:
 ```bash
 cd /opt/dev-projects/play-platform
 docker run --rm --network host -v "$PWD":/app:ro -w /app \
-  -e PLAY_PLATFORM_URL=https://play-project.videohead.duckdns.org \
+  -e PLAY_PLATFORM_URL=https://play-platform.videohead.duckdns.org \
   test-utilities node scripts/lobby.browser.mjs
 ```
 

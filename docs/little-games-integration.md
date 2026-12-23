@@ -1,6 +1,25 @@
 # Little Games Integration
 
-Date: 2026-12-20. Backlog: SDK-001, SDK-002, INT-001.
+Original report: 2026-12-20. Backlog: SDK-001, SDK-002, INT-001.
+
+## Historical Scope
+
+This report records the original Graphogram trial and its verification at that
+time. Statements below about state-only Graphogram, missing media/gateway wiring,
+the media-free preview and the old deployment URL are historical, not current
+operating instructions. The old rollback image is not a current rollback target.
+
+As of 2026-12-22 the platform has native game clients, session-owned LiveKit
+media, Graphogram voice routing and a running agent gateway. Integration Compose
+includes a media service. Hotel Portage and shared-media browser tests verify
+ordinary-switch track continuity and device cleanup; entering Graphogram still
+turns off microphones for privacy. Sessions remain in-memory, and synthetic
+tests do not certify external-network audio.
+
+Use the [README](../README.md), [architecture](architecture.md),
+[game registration guide](game-registration.md) and
+[gameplay testing guide](gameplay-testing.md) for current workflows. The
+remaining sections preserve the original implementation history.
 
 ## Source import follow-up
 

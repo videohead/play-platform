@@ -45,7 +45,7 @@ explicitly asks otherwise:
 - Help copy in `packages/deck-games/src/help.mjs` (`DECK_HELP[slug]`)
 - Visible control names that the Playwright case clicks by exact role name
 - `data-game="<slug>"` on the mount root
-- `Join table` / `Start round` / `New round` for deck games
+- `Take a Seat` / `Start Game` / `New Round` for deck games, in one setup group above the board
 - `details[data-game-help="<slug>"]` with summary `How to play`
 - `aria-label` on the canvas equal to `game.how`
 - LiveKit tracks: consume, never own or dispose
@@ -53,12 +53,20 @@ explicitly asks otherwise:
 The gameplay harness (`scripts/native-gameplay.browser.mjs` `deckGame`) still
 does this after the restyle:
 
-- clicks Join table / Start round
+- checks that setup precedes the board and Start Game is disabled until the host takes a seat
+- clicks Take a Seat / Start Game
 - focuses a `canvas`, presses ArrowRight then Space
 - clicks `game.buttons[0]` by exact accessible name
 - waits for `dataset.tick >= 10`
 - samples canvas pixels and requires more than three distinct colors
 - asserts no horizontal overflow on 1280x900 and 390x844
+
+Named actions belong to real HTML controls, not duplicate painted canvas
+buttons. Direct board targets remain valid interactions. Life Raft and
+two-player Blot Test use the shared `selectedAction(state, environment)` hook
+to put selection feedback on the buttons via `aria-pressed`. Do not reintroduce
+their painted choice rows. Enrollment labels and placement are standardized
+across the Deck family, including Horse Trade, not yet all game families.
 
 If the new UI is CSS/DOM, keep a real 1000x625 canvas in the shadow tree and
 paint the same scene onto it. Hide it visually (`1x1`, `opacity:0`) so players
@@ -143,34 +151,37 @@ await build({
 });
 ```
 
-Stamp `client/manifest.json` `client.integrity` to `sha256-` plus the
-hex digest of `dist/client.js`. Session catalog `clientManifest()` hashes
-the same bytes. The shell loads `/games/<slug>/client.js?v=<integrity>`.
-Web and session-service must see the same digest or the plugin never
-mounts.
+Use `node scripts/bundle-one-game.mjs <slug>` through the shared test image
+to bundle and stamp `client/manifest.json`. Compile shared dependencies first:
+Deck wrappers resolve `packages/deck-games/dist/src/client.mjs`, so editing
+the source alone does not update a bundle. See the
+[targeted build example](../docs/gameplay-testing.md#rebuilding-a-deck-client).
 
-Live stack (this host):
+Copy the resulting bundle to `apps/browser-shell/public/games/<slug>/client.js`.
+Session catalog `clientManifest()` hashes those served bytes. Its integrity value
+also keys the browser's `?v=` URL; hash-format validation is not downloaded-byte
+verification. Keep the manifest, served bundle and service catalog in sync.
+
+Build and test before changing live services. Record the current image IDs and
+service health for rollback, then use the repository's Compose definition:
 
 ```sh
-docker cp games/<slug>/dist/client.js \
-  play-platform-web-1:/usr/share/nginx/html/games/<slug>/client.js
-docker cp games/<slug>/dist/client.js \
-  play-platform-session-service-1:/app/games/<slug>/dist/client.js
-docker cp games/<slug>/client/manifest.json \
-  play-platform-session-service-1:/app/games/<slug>/client/manifest.json
-docker restart play-platform-session-service-1
+docker compose build web session-service
+docker compose up -d --no-deps web session-service
+docker compose ps
 ```
 
-Confirm against the play-platform vhost, not the legacy path. A request
-to `https://play-project.videohead.duckdns.org/games/...` 301s; the bytes
-that matter are:
+Restarting session-service clears in-memory rooms and progress; coordinate a
+game-bundle rollout with players. For shell-only changes, build and update only
+`web`, leaving sessions and LiveKit running. Do not copy files into running
+containers as a release mechanism or change Traefik/media routing as part of a
+UI update.
 
-`https://play-platform.videohead.duckdns.org/games/<slug>/client.js`
-
-A full `docker compose build web session-service` is the durable path.
-The copy/restart above is only for verifying one restyle. `npm run
-build:games` inside the web Dockerfile will fail until every `games/`
-folder is a recognized project; do not paper over that in this playbook.
+Verify served bytes and gameplay at
+`https://play-platform.videohead.duckdns.org/games/<slug>/client.js`.
+The web Dockerfile consumes the prepared assets, not a bulk game build.
+`npm run build:games` rejects unfinished game directories without recognized
+metadata; a targeted build does not certify that the whole tree builds.
 
 ## Verify
 

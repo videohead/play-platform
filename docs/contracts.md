@@ -1,5 +1,11 @@
-# Versioned contracts v0.1.0-draft
-**Draft, not executable or implemented.** A0 approves and generates formal JSON Schemas/types before coding.
+# Versioned Contracts v0.1.0
+
+The platform implements these contracts. This document summarizes their
+boundaries; examples are abbreviated, not a replacement for the exported types
+in [packages/contracts/src/index.ts](../packages/contracts/src/index.ts).
+Runtime validation and contract tests define the executable behavior. Contract
+changes require review and an ADR; preserve existing protocol versions and
+authority boundaries.
 
 ## Identity and lifecycle
 `sessionId` persistent, `mediaRoomId` persistent, `gameInstanceId` replaceable. Plugin lifecycle: initialize -> start -> pause/resume -> stop -> dispose. Dispose must be idempotent and release listeners, timers, renderers and game-specific RTC connections, not session media.
